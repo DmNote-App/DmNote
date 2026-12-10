@@ -97,6 +97,15 @@
       "contributions": [
         "translation"
       ]
+    },
+    {
+      "login": "zzansalt",
+      "name": "짠소금",
+      "avatar_url": "https://avatars.githubusercontent.com/u/145249860?v=4",
+      "profile": "https://zzansalt.com",
+      "contributions": [
+        "code"
+      ]
     }
   ],
   "contributorsPerLine": 7,
