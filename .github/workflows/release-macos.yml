@@ -1,7 +1,7 @@
 name: Release macOS
 
 # macOS 유니버설 DMG 빌드 → 서명 → 공증 → draft 릴리즈 첨부
-# - main의 npm version 커밋: draft 릴리즈 생성/갱신. Windows workflow 완료 후 사람이 publish
+# - main 또는 release/X.Y.x의 npm version 커밋: draft 릴리즈 생성/갱신. Windows workflow 완료 후 사람이 publish
 # - workflow_dispatch(dry_run=true): 릴리즈 없이 빌드·검증만, 산출물은 workflow artifact
 # - workflow_dispatch(dry_run=false): 현재 버전을 수동 릴리즈
 # - 인증서는 이 워크플로가 직접 임시 키체인에 import (Tauri의 APPLE_CERTIFICATE 사용 금지 —
@@ -11,6 +11,7 @@ on:
   push:
     branches:
       - main
+      - "release/**"
     paths:
       - package.json
   workflow_dispatch:
@@ -90,14 +91,32 @@ jobs:
             exit 1
           fi
 
+          # 기본 브랜치나 release/X.Y.x 브랜치에서만 실행. 릴리스 브랜치는 X.Y.* 버전만 허용
+          check_release_ref() {
+            if [ "$REF_TYPE" != "branch" ]; then
+              echo "::error::브랜치가 아닌 ref에서는 실행할 수 없음: $REF_NAME"
+              exit 1
+            fi
+            if [ "$REF_NAME" = "$DEFAULT_BRANCH" ]; then
+              return 0
+            fi
+            if [[ "$REF_NAME" =~ ^release/([0-9]+)\.([0-9]+)\.x$ ]]; then
+              local line="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
+              if [[ "$PKG" != "$line".* ]]; then
+                echo "::error::$REF_NAME 에서는 ${line}.* 버전만 릴리즈 가능 (현재 $PKG)"
+                exit 1
+              fi
+              return 0
+            fi
+            echo "::error::기본 브랜치($DEFAULT_BRANCH)나 release/X.Y.x 브랜치에서만 실행 가능: $REF_NAME"
+            exit 1
+          }
+
           RELEASE=false
           SHOULD_BUILD=false
           RELEASE_SHA="$CURRENT_SHA"
           if [ "$EVENT_NAME" = "push" ]; then
-            if [ "$REF_TYPE" != "branch" ] || [ "$REF_NAME" != "$DEFAULT_BRANCH" ]; then
-              echo "::error::버전 릴리즈는 기본 브랜치($DEFAULT_BRANCH) push에서만 허용"
-              exit 1
-            fi
+            check_release_ref
 
             SUBJECT="$(git log -1 --format=%s "$CURRENT_SHA")"
             PREVIOUS_PKG="$(git show "$BEFORE_SHA:package.json" 2>/dev/null | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>process.stdout.write(JSON.parse(s).version))" || true)"
@@ -109,10 +128,7 @@ jobs:
               echo "package.json 변경이 npm version 커밋이 아님 — 릴리즈 빌드 생략 (subject=$SUBJECT previous=$PREVIOUS_PKG current=$PKG)"
             fi
           elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            if [ "$REF_TYPE" != "branch" ] || [ "$REF_NAME" != "$DEFAULT_BRANCH" ]; then
-              echo "::error::수동 실행은 기본 브랜치($DEFAULT_BRANCH)에서만 가능"
-              exit 1
-            fi
+            check_release_ref
             SHOULD_BUILD=true
             if [ "$DRY_RUN" != "true" ]; then
               RELEASE=true
