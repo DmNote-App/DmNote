@@ -69,7 +69,7 @@ gh release view X.Y.Z --json assets --jq '.assets[] | "\(.name) \(.digest)"'
 
 1. run summary(없으면 `SignPath 서명` 스텝 로그)의 Signing Request URL에서 상태를 확인한다. 아직 승인 대기라면 SignPath에서 그 요청을 거부한다. 이미 `Completed`라면 run 로그에서 다운로드, 검증, 업로드 중 어디서 실패했는지 확인한다.
 2. 원래 버전 커밋 run에서 실패한 job을 **Re-run**한다. 재실행은 새 서명 요청을 만들므로 다시 승인한다. 시도마다 run summary에 run attempt와 요청 URL이 따로 남는다.
-3. GitHub 재실행은 원래 run 생성 후 30일 안에만 가능하다. SignPath 파이프라인 정책을 쓰면 재실행은 3회까지만 평가되고 `disallow_reruns`를 켜면 거절되는데, 현재 저장소에는 파이프라인 정책 파일(`.signpath/policies`)이 없다. 재실행할 수 없으면 main HEAD가 아직 버전 커밋일 때 `workflow_dispatch(release=true)`를 쓰고, 그렇지 않으면 새 패치 버전으로 릴리즈한다.
+3. GitHub 재실행은 원래 run 생성 후 30일 안에만 가능하다. SignPath 파이프라인 정책을 쓰면 재실행은 3회까지만 평가되고 `disallow_reruns`를 켜면 거절되는데, 현재 저장소에는 파이프라인 정책 파일(`.signpath/policies`)이 없다. 재실행할 수 없으면 버전 커밋을 만든 브랜치(main 또는 `release/X.Y.x`)의 HEAD가 아직 그 커밋일 때 그 브랜치에서 `workflow_dispatch(release=true)`를 쓰고, 그렇지 않으면 새 패치 버전으로 릴리즈한다.
 4. 운영 서명 전환 전에 만들어진 run(2.1.0 이하)은 재실행하지 않는다. 옛 미서명 워크플로가 그대로 실행된다.
 
 이미 publish된 릴리즈는 자동으로 덮어쓰지 않는다. 다만 업로드 직전 확인과 업로드 사이에 publish하면 공개 자산이 바뀔 수 있으므로, 같은 태그의 run이 진행 중일 때는 publish하지 않는다. 이 경우 워크플로는 업로드 뒤 draft 상태를 다시 확인해 실패로 알린다.
@@ -123,7 +123,8 @@ git push origin release/2.1.x
 ```
 
 - 릴리스 워크플로 파일과 서명 설정도 릴리스 브랜치의 것이 실행된다. 운영 서명 이전 태그에서 갈라졌다면 서명 커밋과 macOS 릴리스 수정을 먼저 가져온다
-- 테스트 서명과 macOS 드라이런은 Run workflow에서 해당 릴리스 브랜치를 골라 실행한다
+- 테스트 서명과 macOS 드라이런은 Run workflow에서 해당 릴리스 브랜치를 골라 실행한다. 버전 커밋은 드라이런이 끝난 뒤 따로 푸시한다(브랜치 첫 푸시에 버전 커밋을 섞으면 릴리스가 생략된다)
+- SignPath 승인 전에 버전 커밋의 부모가 드라이런한 커밋인지, 버전 커밋이 버전 파일만 바꿨는지 확인한다
 - 체인지로그 섹션은 릴리스 브랜치와 main 양쪽에 넣는다. 릴리스 본문은 main의 `CHANGELOG.md`를 링크하고, 기여자와 영문 링크는 릴리스 브랜치의 체인지로그에서 읽는다
 - 릴리스 뒤 main의 다음 버전은 minor로 올린다(`npm version minor`). main에서 같은 번호를 만들면 태그 검사에서 실패한다
-- main의 README 다운로드 링크는 따로 맞춘다
+- publish 직후 main의 README 세 개(한·영·중) 다운로드 링크를 새 버전으로 맞춘다
