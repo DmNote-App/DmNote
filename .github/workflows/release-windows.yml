@@ -82,6 +82,11 @@ jobs:
               echo "::error::브랜치가 아닌 ref에서는 실행할 수 없음: $REF_NAME"
               exit 1
             fi
+            # 릴리즈 본문·태그가 X.Y.Z만 다루므로 접미사 버전은 여기서 거절
+            if [[ ! "$PKG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::버전은 X.Y.Z 형식이어야 함: $PKG"
+              exit 1
+            fi
             if [ "$REF_NAME" = "$DEFAULT_BRANCH" ]; then
               return 0
             fi
