@@ -4,8 +4,8 @@
 
 워크플로는 세 가지로 실행된다.
 
-- main의 `npm version` 커밋: `release-signing` 정책으로 서명 요청 → 승인 → 검증 → draft 릴리즈 업로드
-- `workflow_dispatch(release=true)`: main HEAD가 현재 버전 커밋일 때만 같은 운영 절차로 수동 실행. 버전 커밋 뒤에 다른 커밋이 있으면 실패한다
+- main이나 `release/X.Y.x`의 `npm version` 커밋: `release-signing` 정책으로 서명 요청 → 승인 → 검증 → draft 릴리즈 업로드
+- `workflow_dispatch(release=true)`: 실행한 브랜치의 HEAD가 현재 버전 커밋일 때만 같은 운영 절차로 수동 실행. 버전 커밋 뒤에 다른 커밋이 있으면 실패한다
 - `workflow_dispatch(release=false)`: `test-signing` 정책으로 서명하고 Actions artifact로만 업로드
 
 SignPath 출처 정보는 workflow run의 커밋을 기준으로 기록된다. 그래서 운영 서명은 run 커밋과 빌드 커밋이 같을 때만 진행한다.
@@ -89,7 +89,7 @@ Open Source Code Signing 구독은 Authenticode 설명에 자동 워터마크를
 | `release-signing` | SignPath Foundation 운영 인증서(HSM) | 승인자 1명 수동 승인 | 버전 릴리즈        |
 | `test-signing`    | 자체 서명 테스트 인증서              | 없음                 | 워크플로 변경 검증 |
 
-`release-signing`은 신뢰 빌드 시스템 `GitHub.com`과 저장소 `DmNote-App/DmNote` 출처 검증을 요구한다. CI 사용자는 두 정책의 Submitter다. 워크플로는 preflight가 고른 정책 slug만 사용한다.
+`release-signing`은 신뢰 빌드 시스템 `GitHub.com`과 저장소 `DmNote-App/DmNote` 출처 검증을 요구한다. CI 사용자는 두 정책의 Submitter다. 워크플로는 preflight가 고른 정책 slug만 사용한다. 허용 브랜치를 좁힐 때는 `main`과 `release/*`를 모두 남긴다.
 
 ### GitHub 설정
 
@@ -109,3 +109,21 @@ Open Source Code Signing 구독은 Authenticode 설명에 자동 워터마크를
 - 테스트 서명 결과는 자체 서명 루트 미신뢰 오류 하나만 허용한다
 - 같은 실행에서 운영 판정이 테스트 서명 EXE와 미서명 EXE를 모두 거절하는지 확인한다
 - 산출물 `dmnote-windows-test-signed-<version>-<attempt>`는 로컬 검증에만 쓰고 배포하지 않는다. 테스트 인증서는 공개 신뢰 체인에 포함되지 않는다
+
+## 7. 이전 버전 기준 패치 (릴리스 브랜치)
+
+main에 다음 버전 기능이 쌓인 상태에서 이전 버전에 수정만 더해 내려면 `release/X.Y.x` 브랜치를 쓴다. 두 릴리스 워크플로는 기본 브랜치와 `release/X.Y.x`에서만 실행되고, 릴리스 브랜치에서는 X.Y.\* 버전만 받는다(`release/2.1.x`에서 2.2.0은 실패).
+
+```bash
+git switch -c release/2.1.x 2.1.0
+git cherry-pick <가져올 커밋>
+git push origin release/2.1.x
+npm version patch
+git push origin release/2.1.x
+```
+
+- 릴리스 워크플로 파일과 서명 설정도 릴리스 브랜치의 것이 실행된다. 운영 서명 이전 태그에서 갈라졌다면 서명 커밋과 macOS 릴리스 수정을 먼저 가져온다
+- 테스트 서명과 macOS 드라이런은 Run workflow에서 해당 릴리스 브랜치를 골라 실행한다
+- 체인지로그 섹션은 릴리스 브랜치와 main 양쪽에 넣는다. 릴리스 본문은 main의 `CHANGELOG.md`를 링크하고, 기여자와 영문 링크는 릴리스 브랜치의 체인지로그에서 읽는다
+- 릴리스 뒤 main의 다음 버전은 minor로 올린다(`npm version minor`). main에서 같은 번호를 만들면 태그 검사에서 실패한다
+- main의 README 다운로드 링크는 따로 맞춘다

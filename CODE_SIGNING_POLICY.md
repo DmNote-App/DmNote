@@ -17,7 +17,7 @@ Windows assets of DM NOTE 2.1.0 and earlier were published before the production
 
 ## Build and approval process
 
-1. A release starts when a version commit is pushed to the default branch. GitHub Actions builds the executable from that commit on a GitHub-hosted Windows runner.
+1. A release starts when a version commit is pushed to the default branch, or to a `release/X.Y.x` branch for a patch of an earlier version. GitHub Actions builds the executable from that commit on a GitHub-hosted Windows runner.
 2. The unsigned executable is uploaded as a GitHub Actions artifact and submitted through the SignPath GitHub integration, which verifies that it was built by this repository's workflow.
 3. SignPath requires the product name `DM NOTE` and the release version in the executable metadata, as defined in the [artifact configuration](.signpath/artifact-configurations/windows-exe.xml).
 4. An approver manually reviews and approves every release signing request in SignPath before it is signed.
