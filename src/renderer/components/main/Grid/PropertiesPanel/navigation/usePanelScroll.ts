@@ -8,6 +8,8 @@ interface UsePanelScrollReturn {
   singleScrollRefFor: (tab: TabType) => (node: HTMLDivElement | null) => void;
 }
 
+const noopScrollRef = () => {};
+
 export function usePanelScroll(): UsePanelScrollReturn {
   // 탭별 6개 인스턴스 (batch 3 + single 3) — 뷰포트가 keepalive라 각자 유지
   const { scrollContainerRef: batchLenisStyleRef } = useLenis();
@@ -17,20 +19,23 @@ export function usePanelScroll(): UsePanelScrollReturn {
   const { scrollContainerRef: singleLenisNoteRef } = useLenis();
   const { scrollContainerRef: singleLenisCounterRef } = useLenis();
 
+  // useLenis의 안정 callback ref를 그대로 반환해 매 렌더 ref detach/reattach 루프 방지
   const batchScrollRefFor = useCallback(
-    (tab: TabType) => (node: HTMLDivElement | null) => {
-      if (tab === TABS.STYLE) batchLenisStyleRef(node);
-      if (tab === TABS.NOTE) batchLenisNoteRef(node);
-      if (tab === TABS.COUNTER) batchLenisCounterRef(node);
+    (tab: TabType) => {
+      if (tab === TABS.STYLE) return batchLenisStyleRef;
+      if (tab === TABS.NOTE) return batchLenisNoteRef;
+      if (tab === TABS.COUNTER) return batchLenisCounterRef;
+      return noopScrollRef;
     },
     [batchLenisStyleRef, batchLenisNoteRef, batchLenisCounterRef],
   );
 
   const singleScrollRefFor = useCallback(
-    (tab: TabType) => (node: HTMLDivElement | null) => {
-      if (tab === TABS.STYLE) singleLenisStyleRef(node);
-      if (tab === TABS.NOTE) singleLenisNoteRef(node);
-      if (tab === TABS.COUNTER) singleLenisCounterRef(node);
+    (tab: TabType) => {
+      if (tab === TABS.STYLE) return singleLenisStyleRef;
+      if (tab === TABS.NOTE) return singleLenisNoteRef;
+      if (tab === TABS.COUNTER) return singleLenisCounterRef;
+      return noopScrollRef;
     },
     [singleLenisStyleRef, singleLenisNoteRef, singleLenisCounterRef],
   );
