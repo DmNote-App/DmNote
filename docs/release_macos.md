@@ -55,7 +55,7 @@ git push origin main     # 태그는 push하지 않음
 > 자산 이름 `DM.NOTE_<tag>_{aarch64|x64|universal}.dmg`는 **앱 내 자동 업데이트가 의존하는 계약**이다 (`src-tauri/src/commands/app/update_macos/mod.rs`의 `asset_candidates`). 아키텍처 전용 자산이 있으면 그것을 우선 받으므로, 서명·공증되지 않은 DMG를 그 이름으로 수동 업로드하지 말 것.
 
 1. `CHANGELOG.md`와 `CHANGELOG_en.md`에 `## [X.Y.Z](...)` 섹션이 있는지 확인 (본문 링크가 `#XYZ` 앵커로 걸린다)
-2. macOS DMG와 Windows 자산(`DM.NOTE.exe`, `DM.NOTE.v.X.Y.Z.zip`)이 모두 있는지 확인
+2. macOS DMG와 Windows 자산(`DM.NOTE.exe`, `DM.NOTE.v.X.Y.Z.zip`)이 모두 있는지 확인. Windows 자산은 SignPath 승인 후에 올라오므로 [Windows 게시 전 확인](release_windows.md#3-게시-전-확인)까지 마친다
 3. **Publish** → `update-website.yml`이 DmSite 갱신을 트리거
 
 `docs/releases/*.md`는 2.0.1까지의 published 릴리즈 본문이 링크하고 있으므로 **삭제하지 않는다**. 신규 버전 노트는 더 추가하지 않고 `CHANGELOG.md`에만 쓴다.
