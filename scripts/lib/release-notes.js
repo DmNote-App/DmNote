@@ -196,6 +196,12 @@ const buildReleaseNotes = ({ version, assets, contributors }) => {
       `- Windows builds include the Steinberg ASIO SDK (GPLv3) · [Third-party notices](${repoUrl}/blob/main/THIRD_PARTY_NOTICES.txt) · ASIO is a trademark of Steinberg Media Technologies GmbH.`,
     );
   }
+  // Windows 운영 서명은 2.1.0 다음 릴리즈부터. 그 이전 자산은 미서명이라 다시 써도 붙이지 않는다
+  if (hasWindows && !older('2.1.1')) {
+    notes.push(
+      `- Windows 실행 파일은 SignPath Foundation 인증서로 서명됩니다 · [Code signing policy](${repoUrl}/blob/main/CODE_SIGNING_POLICY.md)`,
+    );
+  }
   lines.push(...notes, '');
 
   // 기여자는 마지막 섹션. 앞의 안내 목록과 헤딩으로 분리되지 않으면

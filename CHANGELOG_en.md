@@ -2,12 +2,23 @@
 
 [한국어](https://github.com/DmNote-App/DmNote/blob/main/CHANGELOG.md) | **English**
 
-[2.1.0](#210) · [2.0.2](#202) · [2.0.1](#201) · [2.0.0](#200) · [1.6.1](#161) · [1.6.0](#160) · [1.5.2](#152) · [1.5.1](#151) · [1.5.0](#150)
+[2.1.1](#211) · [2.1.0](#210) · [2.0.2](#202) · [2.0.1](#201) · [2.0.0](#200) · [1.6.1](#161) · [1.6.0](#160) · [1.5.2](#152) · [1.5.1](#151) · [1.5.0](#150)
 
 <!-- Release bodies link here with an anchor derived from the version (2.0.1 -> #201).
      Changing the version heading format silently breaks links in existing releases.
      Two-digit segments collide (1.2.10 / 1.21.0 both -> #1210); introduce explicit
      anchors in scripts/lib/release-notes.js and the headings if that day comes. -->
+
+---
+
+## [2.1.1](https://github.com/DmNote-App/DmNote/releases/tag/2.1.1)
+
+`2026-12-11`
+
+### Etc
+
+- Windows executables are now code signed with a SignPath Foundation certificate
+  - See the [Code signing policy](https://github.com/DmNote-App/DmNote/blob/main/CODE_SIGNING_POLICY.md) for the signing process and scope.
 
 ---
 

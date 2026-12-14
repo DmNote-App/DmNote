@@ -1,21 +1,22 @@
 name: Release Windows
 
-# Windows x64 빌드 -> 포터블 ZIP 패키징 -> draft 릴리즈 첨부
-# - main의 npm version 커밋: 운영 인증서 활성화 전까지 서명을 건너뛴 EXE/ZIP을 draft 릴리즈에 업로드
-# - workflow_dispatch(release=true): 현재 버전을 수동 릴리즈
-# - workflow_dispatch(release=false): SignPath 테스트 서명 후 Actions artifact로만 업로드
-# - 단독 업데이트 EXE와 ZIP 내부 EXE는 같은 빌드 파일을 사용
+# Windows x64 빌드 -> SignPath 서명 -> 포터블 ZIP 패키징 -> draft 릴리즈 첨부
+# - main 또는 release/X.Y.x의 npm version 커밋: release-signing 승인·서명 후 draft 릴리즈에 업로드
+# - workflow_dispatch(release=true): 실행 브랜치 HEAD가 현재 버전 커밋일 때만 수동 릴리즈
+# - workflow_dispatch(release=false): test-signing 서명 후 Actions artifact로만 업로드
+# - 단독 업데이트 EXE와 ZIP 내부 EXE는 같은 서명 파일을 사용
 
 on:
   push:
     branches:
       - main
+      - "release/**"
     paths:
       - package.json
   workflow_dispatch:
     inputs:
       release:
-        description: "현재 버전을 draft 릴리즈에 업로드 (false면 SignPath 테스트 서명)"
+        description: "현재 버전을 운영 서명해 draft 릴리즈에 업로드 (false면 SignPath 테스트 서명)"
         type: boolean
         default: false
 
@@ -36,6 +37,7 @@ jobs:
       version: ${{ steps.check.outputs.version }}
       release: ${{ steps.check.outputs.release }}
       test_signing: ${{ steps.check.outputs.test_signing }}
+      signing_policy: ${{ steps.check.outputs.signing_policy }}
       should_build: ${{ steps.check.outputs.should_build }}
       release_sha: ${{ steps.check.outputs.release_sha }}
     steps:
@@ -50,26 +52,6 @@ jobs:
         run: |
           echo "node=$(cat .node-version)" >> "$GITHUB_OUTPUT"
           echo "rust=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
-
-      - name: SignPath 설정 확인
-        if: github.event_name == 'workflow_dispatch' && inputs.release != true
-        shell: bash
-        env:
-          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
-          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG }}
-          SIGNPATH_ARTIFACT_CONFIGURATION_SLUG: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
-        run: |
-          set -euo pipefail
-          MISSING=""
-          for name in SIGNPATH_API_TOKEN SIGNPATH_ORGANIZATION_ID SIGNPATH_PROJECT_SLUG SIGNPATH_ARTIFACT_CONFIGURATION_SLUG; do
-            [ -n "${!name}" ] || MISSING="$MISSING $name"
-          done
-          if [ -n "$MISSING" ]; then
-            echo "::error::SignPath 설정 누락:$MISSING — docs/release_windows.md 참고"
-            exit 1
-          fi
-          echo "SignPath 필수 설정 확인"
 
       - id: check
         name: 실행 모드·버전 확인
@@ -94,15 +76,38 @@ jobs:
             exit 1
           fi
 
+          # 기본 브랜치나 release/X.Y.x 브랜치에서만 실행. 릴리스 브랜치는 X.Y.* 버전만 허용
+          check_release_ref() {
+            if [ "$REF_TYPE" != "branch" ]; then
+              echo "::error::브랜치가 아닌 ref에서는 실행할 수 없음: $REF_NAME"
+              exit 1
+            fi
+            # 릴리즈 본문·태그가 X.Y.Z만 다루므로 접미사 버전은 여기서 거절
+            if [[ ! "$PKG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::버전은 X.Y.Z 형식이어야 함: $PKG"
+              exit 1
+            fi
+            if [ "$REF_NAME" = "$DEFAULT_BRANCH" ]; then
+              return 0
+            fi
+            if [[ "$REF_NAME" =~ ^release/([0-9]+)\.([0-9]+)\.x$ ]]; then
+              local line="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
+              if [[ "$PKG" != "$line".* ]]; then
+                echo "::error::$REF_NAME 에서는 ${line}.* 버전만 릴리즈 가능 (현재 $PKG)"
+                exit 1
+              fi
+              return 0
+            fi
+            echo "::error::기본 브랜치($DEFAULT_BRANCH)나 release/X.Y.x 브랜치에서만 실행 가능: $REF_NAME"
+            exit 1
+          }
+
           RELEASE=false
           TEST_SIGNING=false
           SHOULD_BUILD=false
           RELEASE_SHA="$CURRENT_SHA"
           if [ "$EVENT_NAME" = "push" ]; then
-            if [ "$REF_TYPE" != "branch" ] || [ "$REF_NAME" != "$DEFAULT_BRANCH" ]; then
-              echo "::error::버전 릴리즈는 기본 브랜치($DEFAULT_BRANCH) push에서만 허용"
-              exit 1
-            fi
+            check_release_ref
 
             SUBJECT="$(git log -1 --format=%s "$CURRENT_SHA")"
             PREVIOUS_PKG="$(git show "$BEFORE_SHA:package.json" 2>/dev/null | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>process.stdout.write(JSON.parse(s).version))" || true)"
@@ -114,10 +119,7 @@ jobs:
               echo "package.json 변경이 npm version 커밋이 아님 — 릴리즈 빌드 생략 (subject=$SUBJECT previous=$PREVIOUS_PKG current=$PKG)"
             fi
           elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            if [ "$REF_TYPE" != "branch" ] || [ "$REF_NAME" != "$DEFAULT_BRANCH" ]; then
-              echo "::error::수동 실행은 기본 브랜치($DEFAULT_BRANCH)에서만 가능"
-              exit 1
-            fi
+            check_release_ref
             SHOULD_BUILD=true
             if [ "$MANUAL_RELEASE" = "true" ]; then
               RELEASE=true
@@ -131,6 +133,11 @@ jobs:
                 echo "::error::버전 커밋 검증 실패: sha=$RELEASE_SHA package=$RELEASE_PKG expected=$PKG"
                 exit 1
               fi
+              # SignPath 출처 정보는 run 커밋 기준이라 다른 커밋을 빌드해 서명하지 않는다
+              if [ "$RELEASE_SHA" != "$CURRENT_SHA" ]; then
+                echo "::error::$REF_NAME($CURRENT_SHA)이 버전 커밋($RELEASE_SHA)이 아님 — 버전 커밋의 원래 run을 Re-run (docs/release_windows.md 참고)"
+                exit 1
+              fi
             else
               TEST_SIGNING=true
             fi
@@ -139,12 +146,38 @@ jobs:
             exit 1
           fi
 
+          SIGNING_POLICY=test-signing
+          if [ "$RELEASE" = "true" ]; then
+            SIGNING_POLICY=release-signing
+          fi
+
           echo "version=$PKG" >> "$GITHUB_OUTPUT"
           echo "release=$RELEASE" >> "$GITHUB_OUTPUT"
           echo "test_signing=$TEST_SIGNING" >> "$GITHUB_OUTPUT"
+          echo "signing_policy=$SIGNING_POLICY" >> "$GITHUB_OUTPUT"
           echo "should_build=$SHOULD_BUILD" >> "$GITHUB_OUTPUT"
           echo "release_sha=$RELEASE_SHA" >> "$GITHUB_OUTPUT"
-          echo "release=$RELEASE test_signing=$TEST_SIGNING should_build=$SHOULD_BUILD release_sha=$RELEASE_SHA"
+          echo "release=$RELEASE test_signing=$TEST_SIGNING signing_policy=$SIGNING_POLICY should_build=$SHOULD_BUILD release_sha=$RELEASE_SHA"
+
+      - name: SignPath 설정 확인
+        if: steps.check.outputs.should_build == 'true'
+        shell: bash
+        env:
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          SIGNPATH_ARTIFACT_CONFIGURATION_SLUG: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
+        run: |
+          set -euo pipefail
+          MISSING=""
+          for name in SIGNPATH_API_TOKEN SIGNPATH_ORGANIZATION_ID SIGNPATH_PROJECT_SLUG SIGNPATH_ARTIFACT_CONFIGURATION_SLUG; do
+            [ -n "${!name}" ] || MISSING="$MISSING $name"
+          done
+          if [ -n "$MISSING" ]; then
+            echo "::error::SignPath 설정 누락:$MISSING — docs/release_windows.md 참고"
+            exit 1
+          fi
+          echo "SignPath 필수 설정 확인"
 
   validate:
     name: 배포 SHA 검증
@@ -175,7 +208,7 @@ jobs:
 
           resolve_tag_commit() {
             local commit
-            if commit="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${TAG}" --jq .sha 2>/dev/null)"; then
+            if commit="$(gh api "repos/${GITHUB_REPOSITORY}/commits/tags/${TAG}" --jq .sha 2>/dev/null)"; then
               printf '%s\n' "$commit"
             fi
           }
@@ -202,11 +235,12 @@ jobs:
           echo "원격 태그 생성 완료: $TAG -> $TARGET"
 
   build-sign-package:
-    name: Windows 빌드·패키징
+    name: Windows 빌드·서명·패키징
     needs: [preflight, validate, tag]
-    if: ${{ !cancelled() && needs.preflight.outputs.should_build == 'true' && needs.validate.result == 'success' && (needs.tag.result == 'success' || needs.tag.result == 'skipped') }}
+    if: ${{ !cancelled() && needs.preflight.outputs.should_build == 'true' && needs.validate.result == 'success' && (needs.tag.result == 'success' || (needs.preflight.outputs.release != 'true' && needs.tag.result == 'skipped')) }}
+    # 운영은 버전별, 테스트는 별도 그룹. 승인 대기 중인 운영 job이 다른 실행에 밀려 취소되지 않게
     concurrency:
-      group: release-windows
+      group: release-windows-${{ needs.preflight.outputs.release == 'true' && needs.preflight.outputs.version || 'test' }}
       cancel-in-progress: false
     runs-on: windows-latest
     timeout-minutes: 120
@@ -215,13 +249,31 @@ jobs:
       contents: write # draft 릴리즈 생성·자산 업로드
     env:
       VERSION: ${{ needs.preflight.outputs.version }}
-      SIGNING_POLICY_SLUG: test-signing
-      TEST_SIGNING: ${{ needs.preflight.outputs.test_signing }}
+      SIGNING_POLICY_SLUG: ${{ needs.preflight.outputs.signing_policy }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.preflight.outputs.release_sha }}
           persist-credentials: false
+
+      - name: 빌드 커밋 확인
+        shell: bash
+        env:
+          RUN_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          HEAD_SHA="$(git rev-parse HEAD)"
+          if [ "$HEAD_SHA" != "$RUN_SHA" ]; then
+            echo "::error::빌드 커밋($HEAD_SHA)이 run 커밋($RUN_SHA)과 다름 — SignPath 출처 정보와 어긋남"
+            exit 1
+          fi
+          case "$SIGNING_POLICY_SLUG" in
+            release-signing | test-signing) echo "커밋 $HEAD_SHA, 서명 정책 $SIGNING_POLICY_SLUG" ;;
+            *)
+              echo "::error::알 수 없는 서명 정책: $SIGNING_POLICY_SLUG"
+              exit 1
+              ;;
+          esac
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -276,18 +328,18 @@ jobs:
           Copy-Item -LiteralPath $sourceExe -Destination (Join-Path $inputDir 'DM.NOTE.exe')
 
       # GitHub artifact가 ZIP 래퍼를 만들므로 SignPath Artifact Configuration의 루트는 <zip-file>
+      # 재실행마다 새 서명 요청이 생기므로 시도 번호로 입력을 구분
       - name: 미서명 EXE 업로드
-        if: needs.preflight.outputs.test_signing == 'true'
         id: upload-unsigned
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: dmnote-windows-unsigned-${{ env.VERSION }}
+          name: dmnote-windows-unsigned-${{ env.VERSION }}-${{ github.run_attempt }}
           path: dist/signing-input/DM.NOTE.exe
           if-no-files-found: error
           retention-days: 3
 
-      - name: SignPath 테스트 서명
-        if: needs.preflight.outputs.test_signing == 'true'
+      # release-signing은 SignPath에서 승인자가 직접 승인해야 완료된다
+      - name: SignPath 서명
         id: signpath
         uses: signpath/github-action-submit-signing-request@f6d04783b4569d051e0c80105fe66e82819d0092 # v3.0
         with:
@@ -298,17 +350,36 @@ jobs:
           artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
           github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
           wait-for-completion: true
-          wait-for-completion-timeout-in-seconds: 1800
+          wait-for-completion-timeout-in-seconds: 3600
           output-artifact-directory: dist/signing-output
           parameters: |
             version: ${{ toJSON(env.VERSION) }}
 
-      - name: 테스트 서명 검증
-        if: needs.preflight.outputs.test_signing == 'true'
+      # 대기 시간 초과로 실패해도 SignPath 요청은 남는다. 복구 때 찾을 수 있게 먼저 기록
+      - name: 서명 요청 기록
+        if: ${{ always() && steps.signpath.outputs.signing-request-web-url != '' }}
+        shell: pwsh
+        env:
+          SIGNING_REQUEST_URL: ${{ steps.signpath.outputs.signing-request-web-url }}
+          SIGNING_OUTCOME: ${{ steps.signpath.outcome }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          @"
+          ## Windows 서명 요청
+
+          - Version: ``$env:VERSION``
+          - Policy: ``$env:SIGNING_POLICY_SLUG``
+          - Run attempt: ``$env:RUN_ATTEMPT``
+          - Signing Request: $env:SIGNING_REQUEST_URL
+          - 결과: ``$env:SIGNING_OUTCOME``
+          "@ >> $env:GITHUB_STEP_SUMMARY
+
+      - name: 서명 검증
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $signedExe = 'dist\signing-output\DM.NOTE.exe'
+          $unsignedExe = 'dist\signing-input\DM.NOTE.exe'
           if (-not (Test-Path -LiteralPath $signedExe -PathType Leaf)) {
             throw "SignPath 출력 EXE를 찾을 수 없습니다: $signedExe"
           }
@@ -319,68 +390,140 @@ jobs:
           if ($null -eq $signTool) {
             throw 'Windows SDK signtool.exe를 찾을 수 없습니다.'
           }
+          "Authenticode 검증 도구: $($signTool.FullName)"
 
-          "Authenticode 검증 시작: $($signTool.FullName)"
-          $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
-          $startInfo.FileName = $signTool.FullName
-          $startInfo.UseShellExecute = $false
-          $startInfo.RedirectStandardOutput = $true
-          $startInfo.RedirectStandardError = $true
-          foreach ($argument in @('verify', '/pa', '/v', $signedExe)) {
-            $startInfo.ArgumentList.Add($argument)
-          }
+          function Invoke-SignToolVerify {
+            param([string[]] $Arguments)
 
-          $process = [System.Diagnostics.Process]::new()
-          $process.StartInfo = $startInfo
-          try {
-            if (-not $process.Start()) {
-              throw 'signtool.exe 실행에 실패했습니다.'
+            $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
+            $startInfo.FileName = $signTool.FullName
+            $startInfo.UseShellExecute = $false
+            $startInfo.RedirectStandardOutput = $true
+            $startInfo.RedirectStandardError = $true
+            foreach ($argument in @('verify') + $Arguments) {
+              $startInfo.ArgumentList.Add($argument)
             }
 
-            $standardOutput = $process.StandardOutput.ReadToEndAsync()
-            $standardError = $process.StandardError.ReadToEndAsync()
-            if (-not $process.WaitForExit(120000)) {
-              $process.Kill($true)
-              $process.WaitForExit()
-              throw 'Authenticode 검증이 120초를 초과했습니다.'
+            $process = [System.Diagnostics.Process]::new()
+            $process.StartInfo = $startInfo
+            try {
+              if (-not $process.Start()) {
+                throw 'signtool.exe 실행에 실패했습니다.'
+              }
+
+              $standardOutput = $process.StandardOutput.ReadToEndAsync()
+              $standardError = $process.StandardError.ReadToEndAsync()
+              if (-not $process.WaitForExit(120000)) {
+                $process.Kill($true)
+                $process.WaitForExit()
+                throw 'Authenticode 검증이 120초를 초과했습니다.'
+              }
+
+              $output = ($standardOutput.GetAwaiter().GetResult() + $standardError.GetAwaiter().GetResult()).Trim()
+              Write-Host $output
+              return [pscustomobject]@{ ExitCode = $process.ExitCode; Output = $output }
+            }
+            finally {
+              $process.Dispose()
+            }
+          }
+
+          # 인증서 주체의 O(2.5.4.10) 값 목록
+          function Get-CertificateOrganizations {
+            param([System.Security.Cryptography.X509Certificates.X509Certificate2] $Certificate)
+
+            $Certificate.SubjectName.EnumerateRelativeDistinguishedNames($true) |
+              Where-Object { -not $_.HasMultipleElements -and $_.GetSingleElementType().Value -eq '2.5.4.10' } |
+              ForEach-Object { $_.GetSingleElementValue() }
+          }
+
+          # 운영 판정. 신뢰 체인·타임스탬프·서명자 조직이 모두 맞아야 통과하고 아니면 사유를 돌려준다
+          function Get-ReleaseSignatureFailure {
+            param([string] $Path)
+
+            # /tw: 타임스탬프가 없으면 경고로 종료 코드 2
+            $result = Invoke-SignToolVerify @('/pa', '/tw', '/v', $Path)
+            if ($result.ExitCode -ne 0) {
+              return "signtool 종료 코드 $($result.ExitCode)"
             }
 
-            $verificationOutput = ($standardOutput.GetAwaiter().GetResult() + $standardError.GetAwaiter().GetResult()).Trim()
-            $verificationOutput
-            $verificationExitCode = $process.ExitCode
-          }
-          finally {
-            $process.Dispose()
-          }
+            $signature = Get-AuthenticodeSignature -LiteralPath $Path
+            if ("$($signature.Status)" -ne 'Valid') {
+              return "Authenticode 상태 $($signature.Status)"
+            }
+            if ("$($signature.SignatureType)" -ne 'Authenticode') {
+              return "서명 종류 $($signature.SignatureType)"
+            }
 
-          # 테스트 인증서는 자체 서명이므로 파일·서명 검증 후 미신뢰 루트 오류 하나만 허용
-          $expectedTestTrustFailure =
-            $env:SIGNING_POLICY_SLUG -eq 'test-signing' -and
-            $verificationExitCode -eq 1 -and
-            $verificationOutput -match 'Signature Index:\s+0' -and
-            $verificationOutput -match 'Hash of file \(sha256\):\s+[0-9A-F]{64}' -and
-            $verificationOutput -match 'Number of errors:\s+1' -and
-            $verificationOutput -match 'terminated in a root\s+certificate which is not trusted by the trust provider'
-
-          if ($verificationExitCode -ne 0 -and -not $expectedTestTrustFailure) {
-            throw "Authenticode 검증 실패: signtool 종료 코드 $verificationExitCode"
+            # O 속성 하나만 비교. 인증서 표기가 대문자라 대소문자는 무시(-ne 기본 동작)
+            # 함수 반환은 원소 하나짜리 배열을 문자열로 펼치므로 호출 쪽에서 다시 배열로 감싼다
+            $organizations = @(Get-CertificateOrganizations $signature.SignerCertificate)
+            if ($organizations.Count -ne 1 -or $organizations[0] -ne 'SignPath Foundation') {
+              return "서명자 조직 불일치: $($organizations -join ', ')"
+            }
+            return $null
           }
 
-          if ($expectedTestTrustFailure) {
-            'Authenticode 서명과 파일 무결성 확인 완료 (자체 서명 테스트 루트 미신뢰는 예상된 상태)'
+          switch ($env:SIGNING_POLICY_SLUG) {
+            'release-signing' {
+              $failure = Get-ReleaseSignatureFailure $signedExe
+              if ($failure) {
+                throw "운영 서명 검증 실패: $failure"
+              }
+              '운영 서명 검증 완료: 신뢰 체인, 타임스탬프, SignPath Foundation 서명자'
+            }
+            'test-signing' {
+              $result = Invoke-SignToolVerify @('/pa', '/v', $signedExe)
+
+              # 테스트 인증서는 자체 서명이므로 파일·서명 검증 후 미신뢰 루트 오류 하나만 허용
+              $expectedTestTrustFailure =
+                $result.ExitCode -eq 1 -and
+                $result.Output -match 'Signature Index:\s+0' -and
+                $result.Output -match 'Hash of file \(sha256\):\s+[0-9A-F]{64}' -and
+                $result.Output -match 'Number of errors:\s+1' -and
+                $result.Output -match 'terminated in a root\s+certificate which is not trusted by the trust provider'
+              if (-not $expectedTestTrustFailure) {
+                throw "테스트 서명 검증 실패: signtool 종료 코드 $($result.ExitCode)"
+              }
+              'Authenticode 서명과 파일 무결성 확인 완료 (자체 서명 테스트 루트 미신뢰는 예상된 상태)'
+
+              # 운영 판정의 서명자 파싱은 운영에서만 도달하므로 테스트 인증서로 미리 실행해 둔다
+              $testCertificate = (Get-AuthenticodeSignature -LiteralPath $signedExe).SignerCertificate
+              if ($null -eq $testCertificate) {
+                throw '테스트 서명 EXE에서 서명 인증서를 읽지 못했습니다.'
+              }
+              "테스트 인증서 주체: $($testCertificate.Subject)"
+              "테스트 인증서 O 속성: [$(@(Get-CertificateOrganizations $testCertificate) -join ', ')]"
+
+              # 운영 판정이 테스트 인증서와 미서명 EXE를 거절하는지 테스트 실행마다 확인
+              foreach ($candidate in @($signedExe, $unsignedExe)) {
+                $failure = Get-ReleaseSignatureFailure $candidate
+                if (-not $failure) {
+                  throw "운영 판정이 거절해야 할 파일을 통과시킴: $candidate"
+                }
+                "운영 판정 거절 확인 ($candidate): $failure"
+              }
+            }
+            default {
+              throw "알 수 없는 서명 정책: $env:SIGNING_POLICY_SLUG"
+            }
           }
 
-      # 테스트 실행은 서명 완료 EXE, 버전 릴리즈는 동일 빌드의 미서명 EXE로 패키징
+          # 서명 후에도 SignPath가 강제한 메타데이터가 그대로인지 확인
+          $versionInfo = (Get-Item -LiteralPath $signedExe).VersionInfo
+          if ($versionInfo.ProductName -ne 'DM NOTE') {
+            throw "서명 EXE ProductName 불일치: $($versionInfo.ProductName)"
+          }
+          if ($versionInfo.ProductVersion -ne $env:VERSION -or $versionInfo.FileVersion -ne $env:VERSION) {
+            throw "서명 EXE 버전 불일치: product=$($versionInfo.ProductVersion) file=$($versionInfo.FileVersion) expected=$env:VERSION"
+          }
+
+      # 단독 EXE와 ZIP 모두 검증을 통과한 서명 EXE 하나로 패키징
       - name: 최종 자산 패키징
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $releaseExe = if ($env:TEST_SIGNING -eq 'true') {
-            'dist\signing-output\DM.NOTE.exe'
-          }
-          else {
-            'dist\signing-input\DM.NOTE.exe'
-          }
+          $releaseExe = 'dist\signing-output\DM.NOTE.exe'
           if (-not (Test-Path -LiteralPath $releaseExe -PathType Leaf)) {
             throw "패키징할 EXE를 찾을 수 없습니다: $releaseExe"
           }
@@ -419,21 +562,29 @@ jobs:
         if: needs.preflight.outputs.test_signing == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: dmnote-windows-test-signed-${{ env.VERSION }}
+          name: dmnote-windows-test-signed-${{ env.VERSION }}-${{ github.run_attempt }}
           path: dist/windows-final/*
           if-no-files-found: error
           retention-days: 7
 
       - name: draft 릴리즈 생성 / Windows 자산 업로드
-        if: needs.preflight.outputs.release == 'true'
+        if: needs.preflight.outputs.release == 'true' && env.SIGNING_POLICY_SLUG == 'release-signing'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.preflight.outputs.version }}
+          RELEASE_SHA: ${{ needs.preflight.outputs.release_sha }}
         run: |
           set -euo pipefail
           EXE_PATH="dist/windows-final/DM.NOTE.exe"
           ZIP_PATH="dist/windows-final/DM.NOTE.v.${VERSION}.zip"
+
+          # 승인 대기 동안 태그가 바뀌었으면 업로드하지 않음
+          TAG_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/commits/tags/${TAG}" --jq .sha)"
+          if [ "$TAG_SHA" != "$RELEASE_SHA" ]; then
+            echo "::error::원격 태그 $TAG 대상 불일치: actual=$TAG_SHA expected=$RELEASE_SHA"
+            exit 1
+          fi
 
           upload_to_existing_release() {
             if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" != "true" ]; then
@@ -460,32 +611,53 @@ jobs:
             fi
           fi
 
+          # 두 파일 업로드는 원자적이지 않다. 이번 시도의 서명 파일이 그대로 올라갔는지 digest로 확인
+          verify_uploaded() {
+            local name="$1" path="$2" expected actual
+            expected="sha256:$(sha256sum "$path" | cut -d ' ' -f 1)"
+            actual="$(gh release view "$TAG" --json assets --jq ".assets[] | select(.name == \"${name}\") | .digest")"
+            if [ "$actual" != "$expected" ]; then
+              echo "::error::draft 자산 $name digest 불일치: actual=${actual:-missing} expected=$expected"
+              exit 1
+            fi
+            echo "$name $expected"
+          }
+          verify_uploaded "DM.NOTE.exe" "$EXE_PATH"
+          verify_uploaded "DM.NOTE.v.${VERSION}.zip" "$ZIP_PATH"
+
           gh release view "$TAG" --json isDraft,name,assets \
             --jq '"draft=\(.isDraft) name=\(.name) assets=\([.assets[].name] | join(", "))"'
 
-      - name: 테스트 서명 실행 요약
-        if: needs.preflight.outputs.test_signing == 'true'
+          # 확인과 업로드 사이에 publish됐다면 공개 자산이 바뀌었을 수 있으므로 실패로 알린다
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" != "true" ]; then
+            echo "::error::업로드 중 릴리즈 $TAG 가 publish됨 — 공개 자산 digest를 직접 확인할 것"
+            exit 1
+          fi
+
+      - name: 실행 요약
         shell: pwsh
         env:
-          SIGNING_REQUEST_URL: ${{ steps.signpath.outputs.signing-request-web-url }}
+          RELEASE: ${{ needs.preflight.outputs.release }}
         run: |
+          $destination = if ($env:RELEASE -eq 'true') {
+            'draft 릴리즈 업로드 완료, 게시 전 docs/release_windows.md 체크리스트 확인'
+          }
+          else {
+            '테스트 인증서 산출물은 Actions artifact로만 보관, GitHub Release에 게시하지 않음'
+          }
+          # 게시 전 draft 자산 digest와 같은 형식으로 기록
+          $digest = {
+            param([string] $Path)
+            'sha256:' + (Get-FileHash -Algorithm SHA256 -LiteralPath $Path).Hash.ToLowerInvariant()
+          }
+          $exeDigest = & $digest 'dist\windows-final\DM.NOTE.exe'
+          $zipDigest = & $digest "dist\windows-final\DM.NOTE.v.$env:VERSION.zip"
           @"
-          ## Windows test signing 완료
+          ## Windows 서명 완료
 
           - Version: ``$env:VERSION``
           - Policy: ``$env:SIGNING_POLICY_SLUG``
-          - Signing Request: $env:SIGNING_REQUEST_URL
-          - 테스트 인증서 산출물은 GitHub Release에 게시하지 않음
-          "@ >> $env:GITHUB_STEP_SUMMARY
-
-      - name: unsigned 릴리즈 실행 요약
-        if: needs.preflight.outputs.release == 'true'
-        shell: pwsh
-        run: |
-          @"
-          ## Windows draft 릴리즈 업로드 완료
-
-          - Version: ``$env:VERSION``
-          - Signing: 운영 인증서 활성화 전 임시 미서명
-          - Assets: ``DM.NOTE.exe``, ``DM.NOTE.v.$env:VERSION.zip``
+          - DM.NOTE.exe: ``$exeDigest``
+          - DM.NOTE.v.$env:VERSION.zip: ``$zipDigest``
+          - $destination
           "@ >> $env:GITHUB_STEP_SUMMARY
