@@ -2,7 +2,7 @@
 
 [한국어](https://github.com/DmNote-App/DmNote/blob/main/CHANGELOG.md) | **English**
 
-[2.1.1](#211) · [2.1.0](#210) · [2.0.2](#202) · [2.0.1](#201) · [2.0.0](#200) · [1.6.1](#161) · [1.6.0](#160) · [1.5.2](#152) · [1.5.1](#151) · [1.5.0](#150)
+[2.2.0](#220) · [2.1.0](#210) · [2.0.2](#202) · [2.0.1](#201) · [2.0.0](#200) · [1.6.1](#161) · [1.6.0](#160) · [1.5.2](#152) · [1.5.1](#151) · [1.5.0](#150)
 
 <!-- Release bodies link here with an anchor derived from the version (2.0.1 -> #201).
      Changing the version heading format silently breaks links in existing releases.
@@ -11,14 +11,65 @@
 
 ---
 
-## [2.1.1](https://github.com/DmNote-App/DmNote/releases/tag/2.1.1)
+## [2.2.0](https://github.com/DmNote-App/DmNote/releases/tag/2.2.0)
 
-`2026-12-11`
+`2026-12-16`
+
+### New
+
+#### Cursor Tracker
+
+- Added cursor tracker elements [Issues 222](https://github.com/DmNote-App/DmNote/issues/222)
+  - Use `Add Cursor Tracker` in the grid context menu to place an element that shows the mouse cursor position.
+  - The selected monitor is mapped onto the box and the cursor position is drawn as a dot with a trail. The box can keep the monitor's aspect ratio or stretch to fill.
+  - The dot size and color, and the trail duration, color, and width can be configured.
+  - [@yinl8536-ux](https://github.com/yinl8536-ux) suggested [showing mouse movement](https://github.com/DmNote-App/DmNote/issues/222). 🎉
+
+#### Multi-selection Properties Panel
+
+- Improved the properties panel when several elements are selected
+  - The panel shows the properties of every selected element, and a changed value applies only to elements that have that property.
+  - Key mapping, stat type, knob mapping, and sprite settings, previously shown only for a single selection, can now be changed with several elements selected.
+  - Settings of selected plugin elements can be changed together as well.
+
+#### Scrollbars
+
+- Added scrollbars to the properties panel, layer list, settings, and font and sound lists [Issues 231](https://github.com/DmNote-App/DmNote/issues/231)
+  - They appear while scrolling or when the pointer is near the right edge. Drag the bar or click an empty spot on the track to move.
+  - [@yinl8536-ux](https://github.com/yinl8536-ux) suggested [adding scrollbars](https://github.com/DmNote-App/DmNote/issues/231). 🎉
+
+#### Japanese
+
+- Added Japanese interface translation
+  - Choose `日本語` under `Language` in Settings. It is applied automatically on first launch when the system language is Japanese.
+  - [@cashmere53](https://github.com/cashmere53) contributed [Japanese interface translation](https://github.com/DmNote-App/DmNote/pull/232). 🎉
+
+#### Other Changes
+
+- Raised the maximum KPS graph duration from 5 to 60 seconds [Issues 223](https://github.com/DmNote-App/DmNote/issues/223)
+  - [@yinl8536-ux](https://github.com/yinl8536-ux) suggested [a longer KPS graph duration](https://github.com/DmNote-App/DmNote/issues/223). 🎉
+
+#### Plugins and Custom CSS
+
+- Added `ja` to the values returned by `dmn.i18n.getLocale()`
+- Added cursor tracker selectors (`[data-element-kind="cursorTracker"]`, `[data-cursor-tracker-canvas]`) to Custom CSS
+
+### Fix
+
+- Fixed the app turning white and freezing when changing a key color [Issues 250](https://github.com/DmNote-App/DmNote/issues/250)
+  - [@DiyuDiyu](https://github.com/DiyuDiyu) reported the [freeze when changing key colors](https://github.com/DmNote-App/DmNote/issues/250). 🎉
+  - [@zzansalt](https://github.com/zzansalt) contributed the [properties panel infinite update fix](https://github.com/DmNote-App/DmNote/pull/260). 🎉
+- Fixed re-selecting the displayed value in a dropdown not applying it to the other selected elements
+- Fixed sprites losing their aspect ratio when resized together with keys
 
 ### Etc
 
 - Windows executables are now code signed with a SignPath Foundation certificate
   - See the [Code signing policy](https://github.com/DmNote-App/DmNote/blob/main/CODE_SIGNING_POLICY.md) for the signing process and scope.
+- Note effect optimization
+- Settings are now saved to `store-v2.json`. Reverting to an earlier version opens the settings from before the update.
+- Presets saved in this version load without cursor trackers in earlier versions
+- Internal code restructuring and stability improvements
 
 ---
 
