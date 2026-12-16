@@ -105,10 +105,6 @@ describe('트리 문서 종류 속성 패널', () => {
     const text = container.textContent ?? '';
     expect(text).toContain('elementKinds.cursorTracker.sensitivity');
     expect(text).not.toContain('elementKinds.cursorTracker.aspect');
-    // 모드 칸이 위치·크기보다 위에 온다
-    expect(text.indexOf('elementKinds.cursorTracker.mode')).toBeLessThan(
-      text.indexOf('propertiesPanel.position'),
-    );
 
     mocks.element = tracker({ mode: 'position' });
     render();
@@ -116,6 +112,18 @@ describe('트리 문서 종류 속성 패널', () => {
     expect(positionText).toContain('elementKinds.cursorTracker.aspect');
     expect(positionText).not.toContain(
       'elementKinds.cursorTracker.sensitivity',
+    );
+    // 트래커 칸이 위치·크기보다 위에 온다
+    expect(
+      positionText.indexOf('elementKinds.cursorTracker.aspect'),
+    ).toBeLessThan(positionText.indexOf('propertiesPanel.position'));
+  });
+
+  it('모드 고르기는 패널에 보이지 않는다', () => {
+    mocks.element = tracker({ mode: 'position' });
+    render();
+    expect(container.textContent).not.toContain(
+      'elementKinds.cursorTracker.mode',
     );
   });
 

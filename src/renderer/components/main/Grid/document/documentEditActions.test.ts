@@ -117,7 +117,7 @@ describe('트리 문서 편집 동작', () => {
         kind: 'cursorTracker',
         frame: { x: 10, y: 21, width: 120, height: 120, rotation: 0 },
         values: {
-          mode: 'motion',
+          mode: 'position',
           sensitivity: 1,
           returnMs: 150,
           monitor: null,

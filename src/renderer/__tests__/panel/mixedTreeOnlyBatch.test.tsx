@@ -169,7 +169,7 @@ describe('옛 종류와 트리에만 있는 종류를 함께 고른 일괄', () 
   it('두 종류의 칸을 함께 보인다 - 키 매핑·글자(키)와 커서 트래커 칸, 겉모습 칸은 하나', () => {
     const text = host.textContent ?? '';
     expect(text).toContain('propertiesPanel.keyMapping');
-    expect(text).toContain('elementKinds.cursorTracker.mode');
+    expect(text).toContain('elementKinds.cursorTracker.dotSize');
     expect(
       [...host.querySelectorAll('p, span')].filter(
         (node) => node.textContent === 'propertiesPanel.borderWidth',

@@ -256,7 +256,7 @@ fn 트리_전용_요소_편집을_되돌리고_다시_한다() {
     assert!(inserted.scenes["4key"].element("tracker-1").is_some());
     // 기본 고유 값과 표면 묶음이 채워진다
     let tracker = inserted.scenes["4key"].element("tracker-1").unwrap();
-    assert_eq!(tracker.values["mode"], serde_json::json!("motion"));
+    assert_eq!(tracker.values["mode"], serde_json::json!("position"));
     assert!(tracker.bundles.contains_key("surface"));
 
     // 그 사이 옛 경로 편집은 되돌리기에 휩쓸리지 않는다

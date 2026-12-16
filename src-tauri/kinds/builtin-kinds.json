@@ -559,7 +559,7 @@
             "position"
           ]
         },
-        "default": "motion"
+        "default": "position"
       },
       {
         "name": "sensitivity",

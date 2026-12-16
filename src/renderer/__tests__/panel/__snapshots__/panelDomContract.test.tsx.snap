@@ -8084,106 +8084,6 @@ exports[`속성 패널 DOM 약속 > 그래프와 커서 트래커 1`] = `
                                     "text-label",
                                   ],
                                   "tag": "p",
-                                  "text": "elementKinds.cursorTracker.mode",
-                                },
-                                {
-                                  "children": [
-                                    {
-                                      "children": [
-                                        {
-                                          "attrs": {
-                                            "aria-expanded": "false",
-                                            "aria-haspopup": "listbox",
-                                            "type": "button",
-                                          },
-                                          "children": [
-                                            {
-                                              "class": [
-                                                "truncate",
-                                              ],
-                                              "tag": "span",
-                                              "text": "elementKinds.cursorTracker.modePosition",
-                                            },
-                                            {
-                                              "attrs": {
-                                                "fill": "none",
-                                                "height": "5",
-                                                "viewBox": "0 0 14 8",
-                                                "width": "8",
-                                              },
-                                              "children": [
-                                                {
-                                                  "attrs": {
-                                                    "d": "M1 1L7 7L13 1",
-                                                    "stroke": "currentColor",
-                                                    "stroke-linecap": "round",
-                                                    "stroke-linejoin": "round",
-                                                    "stroke-width": "2.1",
-                                                  },
-                                                  "tag": "path",
-                                                },
-                                              ],
-                                              "class": [
-                                                "duration-base",
-                                                "ease-out-expo",
-                                                "ml-[5px]",
-                                                "rotate-0",
-                                                "shrink-0",
-                                                "text-fg-muted",
-                                                "transition-transform",
-                                              ],
-                                              "tag": "svg",
-                                            },
-                                          ],
-                                          "class": [
-                                            "bg-fill",
-                                            "box-border",
-                                            "duration-fast",
-                                            "flex",
-                                            "h-[23px]",
-                                            "hover:bg-fill-hover",
-                                            "items-center",
-                                            "justify-between",
-                                            "px-[8px]",
-                                            "rounded-md",
-                                            "text-body",
-                                            "text-fg",
-                                            "transition-colors",
-                                          ],
-                                          "tag": "button",
-                                        },
-                                      ],
-                                      "class": [
-                                        "relative",
-                                      ],
-                                      "tag": "div",
-                                    },
-                                  ],
-                                  "class": [
-                                    "flex",
-                                    "gap-[8px]",
-                                    "items-center",
-                                  ],
-                                  "tag": "div",
-                                },
-                              ],
-                              "class": [
-                                "flex",
-                                "items-center",
-                                "justify-between",
-                                "min-h-[32px]",
-                                "w-full",
-                              ],
-                              "tag": "div",
-                            },
-                            {
-                              "children": [
-                                {
-                                  "class": [
-                                    "text-fg-muted",
-                                    "text-label",
-                                  ],
-                                  "tag": "p",
                                   "text": "elementKinds.cursorTracker.aspect",
                                 },
                                 {
@@ -44808,7 +44708,7 @@ exports[`속성 패널 DOM 약속 > 스프라이트와 커서 트래커 1`] = `
                                     "text-label",
                                   ],
                                   "tag": "p",
-                                  "text": "elementKinds.cursorTracker.mode",
+                                  "text": "elementKinds.cursorTracker.aspect",
                                 },
                                 {
                                   "children": [
@@ -44826,7 +44726,7 @@ exports[`속성 패널 DOM 약속 > 스프라이트와 커서 트래커 1`] = `
                                                 "truncate",
                                               ],
                                               "tag": "span",
-                                              "text": "elementKinds.cursorTracker.modeMotion",
+                                              "text": "elementKinds.cursorTracker.aspectLocked",
                                             },
                                             {
                                               "attrs": {
@@ -44908,139 +44808,79 @@ exports[`속성 패널 DOM 약속 > 스프라이트와 커서 트래커 1`] = `
                                     "text-label",
                                   ],
                                   "tag": "p",
-                                  "text": "elementKinds.cursorTracker.sensitivity",
+                                  "text": "elementKinds.cursorTracker.monitor",
                                 },
                                 {
                                   "children": [
                                     {
                                       "children": [
                                         {
+                                          "attrs": {
+                                            "aria-expanded": "false",
+                                            "aria-haspopup": "listbox",
+                                            "type": "button",
+                                          },
                                           "children": [
                                             {
-                                              "attrs": {
-                                                "inputmode": "decimal",
-                                                "title": "Expressions supported: + - * / ( )",
-                                                "type": "text",
-                                                "value": "1×",
-                                              },
                                               "class": [
-                                                "bg-transparent",
-                                                "h-full",
-                                                "tabular-nums",
-                                                "text-body",
-                                                "text-center",
-                                                "text-ellipsis",
-                                                "text-fg",
-                                                "w-full",
+                                                "truncate",
                                               ],
-                                              "tag": "input",
+                                              "tag": "span",
+                                              "text": "elementKinds.cursorTracker.monitorPrimary",
+                                            },
+                                            {
+                                              "attrs": {
+                                                "fill": "none",
+                                                "height": "5",
+                                                "viewBox": "0 0 14 8",
+                                                "width": "8",
+                                              },
+                                              "children": [
+                                                {
+                                                  "attrs": {
+                                                    "d": "M1 1L7 7L13 1",
+                                                    "stroke": "currentColor",
+                                                    "stroke-linecap": "round",
+                                                    "stroke-linejoin": "round",
+                                                    "stroke-width": "2.1",
+                                                  },
+                                                  "tag": "path",
+                                                },
+                                              ],
+                                              "class": [
+                                                "duration-base",
+                                                "ease-out-expo",
+                                                "ml-[5px]",
+                                                "rotate-0",
+                                                "shrink-0",
+                                                "text-fg-muted",
+                                                "transition-transform",
+                                              ],
+                                              "tag": "svg",
                                             },
                                           ],
                                           "class": [
+                                            "bg-fill",
+                                            "box-border",
+                                            "duration-fast",
                                             "flex",
-                                            "flex-1",
-                                            "h-full",
-                                            "min-w-0",
-                                            "relative",
+                                            "h-[23px]",
+                                            "hover:bg-fill-hover",
+                                            "items-center",
+                                            "justify-between",
+                                            "px-[8px]",
+                                            "rounded-md",
+                                            "text-body",
+                                            "text-fg",
+                                            "transition-colors",
                                           ],
-                                          "tag": "span",
+                                          "tag": "button",
                                         },
                                       ],
                                       "class": [
-                                        "bg-inset",
-                                        "cursor-text",
-                                        "flex",
-                                        "gap-[4px]",
-                                        "h-[23px]",
-                                        "items-center",
-                                        "px-[6px]",
                                         "relative",
-                                        "rounded-md",
                                       ],
-                                      "style": {
-                                        "width": "54px",
-                                      },
-                                      "tag": "label",
-                                    },
-                                  ],
-                                  "class": [
-                                    "flex",
-                                    "gap-[8px]",
-                                    "items-center",
-                                  ],
-                                  "tag": "div",
-                                },
-                              ],
-                              "class": [
-                                "flex",
-                                "items-center",
-                                "justify-between",
-                                "min-h-[32px]",
-                                "w-full",
-                              ],
-                              "tag": "div",
-                            },
-                            {
-                              "children": [
-                                {
-                                  "class": [
-                                    "text-fg-muted",
-                                    "text-label",
-                                  ],
-                                  "tag": "p",
-                                  "text": "elementKinds.cursorTracker.returnMs",
-                                },
-                                {
-                                  "children": [
-                                    {
-                                      "children": [
-                                        {
-                                          "children": [
-                                            {
-                                              "attrs": {
-                                                "inputmode": "numeric",
-                                                "title": "Expressions supported: + - * / ( )",
-                                                "type": "text",
-                                                "value": "150ms",
-                                              },
-                                              "class": [
-                                                "bg-transparent",
-                                                "h-full",
-                                                "tabular-nums",
-                                                "text-body",
-                                                "text-center",
-                                                "text-ellipsis",
-                                                "text-fg",
-                                                "w-full",
-                                              ],
-                                              "tag": "input",
-                                            },
-                                          ],
-                                          "class": [
-                                            "flex",
-                                            "flex-1",
-                                            "h-full",
-                                            "min-w-0",
-                                            "relative",
-                                          ],
-                                          "tag": "span",
-                                        },
-                                      ],
-                                      "class": [
-                                        "bg-inset",
-                                        "cursor-text",
-                                        "flex",
-                                        "gap-[4px]",
-                                        "h-[23px]",
-                                        "items-center",
-                                        "px-[6px]",
-                                        "relative",
-                                        "rounded-md",
-                                      ],
-                                      "style": {
-                                        "width": "54px",
-                                      },
-                                      "tag": "label",
+                                      "tag": "div",
                                     },
                                   ],
                                   "class": [
@@ -47840,275 +47680,6 @@ exports[`속성 패널 DOM 약속 > 커서 트래커 여럿 - 섞인 모드 1`] 
                                     "text-label",
                                   ],
                                   "tag": "p",
-                                  "text": "elementKinds.cursorTracker.mode",
-                                },
-                                {
-                                  "children": [
-                                    {
-                                      "class": [
-                                        "italic",
-                                        "text-body",
-                                        "text-fg-faint",
-                                      ],
-                                      "tag": "span",
-                                      "text": "Mixed",
-                                    },
-                                    {
-                                      "children": [
-                                        {
-                                          "attrs": {
-                                            "aria-expanded": "false",
-                                            "aria-haspopup": "listbox",
-                                            "type": "button",
-                                          },
-                                          "children": [
-                                            {
-                                              "class": [
-                                                "truncate",
-                                              ],
-                                              "tag": "span",
-                                              "text": "elementKinds.cursorTracker.modeMotion",
-                                            },
-                                            {
-                                              "attrs": {
-                                                "fill": "none",
-                                                "height": "5",
-                                                "viewBox": "0 0 14 8",
-                                                "width": "8",
-                                              },
-                                              "children": [
-                                                {
-                                                  "attrs": {
-                                                    "d": "M1 1L7 7L13 1",
-                                                    "stroke": "currentColor",
-                                                    "stroke-linecap": "round",
-                                                    "stroke-linejoin": "round",
-                                                    "stroke-width": "2.1",
-                                                  },
-                                                  "tag": "path",
-                                                },
-                                              ],
-                                              "class": [
-                                                "duration-base",
-                                                "ease-out-expo",
-                                                "ml-[5px]",
-                                                "rotate-0",
-                                                "shrink-0",
-                                                "text-fg-muted",
-                                                "transition-transform",
-                                              ],
-                                              "tag": "svg",
-                                            },
-                                          ],
-                                          "class": [
-                                            "bg-fill",
-                                            "box-border",
-                                            "duration-fast",
-                                            "flex",
-                                            "h-[23px]",
-                                            "hover:bg-fill-hover",
-                                            "items-center",
-                                            "justify-between",
-                                            "px-[8px]",
-                                            "rounded-md",
-                                            "text-body",
-                                            "text-fg",
-                                            "transition-colors",
-                                          ],
-                                          "tag": "button",
-                                        },
-                                      ],
-                                      "class": [
-                                        "relative",
-                                      ],
-                                      "tag": "div",
-                                    },
-                                  ],
-                                  "class": [
-                                    "flex",
-                                    "gap-[8px]",
-                                    "items-center",
-                                  ],
-                                  "tag": "div",
-                                },
-                              ],
-                              "class": [
-                                "flex",
-                                "items-center",
-                                "justify-between",
-                                "min-h-[32px]",
-                                "w-full",
-                              ],
-                              "tag": "div",
-                            },
-                            {
-                              "children": [
-                                {
-                                  "class": [
-                                    "text-fg-muted",
-                                    "text-label",
-                                  ],
-                                  "tag": "p",
-                                  "text": "elementKinds.cursorTracker.sensitivity",
-                                },
-                                {
-                                  "children": [
-                                    {
-                                      "children": [
-                                        {
-                                          "children": [
-                                            {
-                                              "attrs": {
-                                                "inputmode": "decimal",
-                                                "title": "Expressions supported: + - * / ( )",
-                                                "type": "text",
-                                                "value": "1×",
-                                              },
-                                              "class": [
-                                                "bg-transparent",
-                                                "h-full",
-                                                "tabular-nums",
-                                                "text-body",
-                                                "text-center",
-                                                "text-ellipsis",
-                                                "text-fg",
-                                                "w-full",
-                                              ],
-                                              "tag": "input",
-                                            },
-                                          ],
-                                          "class": [
-                                            "flex",
-                                            "flex-1",
-                                            "h-full",
-                                            "min-w-0",
-                                            "relative",
-                                          ],
-                                          "tag": "span",
-                                        },
-                                      ],
-                                      "class": [
-                                        "bg-inset",
-                                        "cursor-text",
-                                        "flex",
-                                        "gap-[4px]",
-                                        "h-[23px]",
-                                        "items-center",
-                                        "px-[6px]",
-                                        "relative",
-                                        "rounded-md",
-                                      ],
-                                      "style": {
-                                        "width": "54px",
-                                      },
-                                      "tag": "label",
-                                    },
-                                  ],
-                                  "class": [
-                                    "flex",
-                                    "gap-[8px]",
-                                    "items-center",
-                                  ],
-                                  "tag": "div",
-                                },
-                              ],
-                              "class": [
-                                "flex",
-                                "items-center",
-                                "justify-between",
-                                "min-h-[32px]",
-                                "w-full",
-                              ],
-                              "tag": "div",
-                            },
-                            {
-                              "children": [
-                                {
-                                  "class": [
-                                    "text-fg-muted",
-                                    "text-label",
-                                  ],
-                                  "tag": "p",
-                                  "text": "elementKinds.cursorTracker.returnMs",
-                                },
-                                {
-                                  "children": [
-                                    {
-                                      "children": [
-                                        {
-                                          "children": [
-                                            {
-                                              "attrs": {
-                                                "inputmode": "numeric",
-                                                "title": "Expressions supported: + - * / ( )",
-                                                "type": "text",
-                                                "value": "150ms",
-                                              },
-                                              "class": [
-                                                "bg-transparent",
-                                                "h-full",
-                                                "tabular-nums",
-                                                "text-body",
-                                                "text-center",
-                                                "text-ellipsis",
-                                                "text-fg",
-                                                "w-full",
-                                              ],
-                                              "tag": "input",
-                                            },
-                                          ],
-                                          "class": [
-                                            "flex",
-                                            "flex-1",
-                                            "h-full",
-                                            "min-w-0",
-                                            "relative",
-                                          ],
-                                          "tag": "span",
-                                        },
-                                      ],
-                                      "class": [
-                                        "bg-inset",
-                                        "cursor-text",
-                                        "flex",
-                                        "gap-[4px]",
-                                        "h-[23px]",
-                                        "items-center",
-                                        "px-[6px]",
-                                        "relative",
-                                        "rounded-md",
-                                      ],
-                                      "style": {
-                                        "width": "54px",
-                                      },
-                                      "tag": "label",
-                                    },
-                                  ],
-                                  "class": [
-                                    "flex",
-                                    "gap-[8px]",
-                                    "items-center",
-                                  ],
-                                  "tag": "div",
-                                },
-                              ],
-                              "class": [
-                                "flex",
-                                "items-center",
-                                "justify-between",
-                                "min-h-[32px]",
-                                "w-full",
-                              ],
-                              "tag": "div",
-                            },
-                            {
-                              "children": [
-                                {
-                                  "class": [
-                                    "text-fg-muted",
-                                    "text-label",
-                                  ],
-                                  "tag": "p",
                                   "text": "elementKinds.cursorTracker.aspect",
                                 },
                                 {
@@ -50521,7 +50092,7 @@ exports[`속성 패널 DOM 약속 > 커서 트래커 하나 1`] = `
                                     "text-label",
                                   ],
                                   "tag": "p",
-                                  "text": "elementKinds.cursorTracker.mode",
+                                  "text": "elementKinds.cursorTracker.aspect",
                                 },
                                 {
                                   "children": [
@@ -50539,7 +50110,7 @@ exports[`속성 패널 DOM 약속 > 커서 트래커 하나 1`] = `
                                                 "truncate",
                                               ],
                                               "tag": "span",
-                                              "text": "elementKinds.cursorTracker.modeMotion",
+                                              "text": "elementKinds.cursorTracker.aspectLocked",
                                             },
                                             {
                                               "attrs": {
@@ -50621,139 +50192,79 @@ exports[`속성 패널 DOM 약속 > 커서 트래커 하나 1`] = `
                                     "text-label",
                                   ],
                                   "tag": "p",
-                                  "text": "elementKinds.cursorTracker.sensitivity",
+                                  "text": "elementKinds.cursorTracker.monitor",
                                 },
                                 {
                                   "children": [
                                     {
                                       "children": [
                                         {
+                                          "attrs": {
+                                            "aria-expanded": "false",
+                                            "aria-haspopup": "listbox",
+                                            "type": "button",
+                                          },
                                           "children": [
                                             {
-                                              "attrs": {
-                                                "inputmode": "decimal",
-                                                "title": "Expressions supported: + - * / ( )",
-                                                "type": "text",
-                                                "value": "1×",
-                                              },
                                               "class": [
-                                                "bg-transparent",
-                                                "h-full",
-                                                "tabular-nums",
-                                                "text-body",
-                                                "text-center",
-                                                "text-ellipsis",
-                                                "text-fg",
-                                                "w-full",
+                                                "truncate",
                                               ],
-                                              "tag": "input",
+                                              "tag": "span",
+                                              "text": "elementKinds.cursorTracker.monitorPrimary",
+                                            },
+                                            {
+                                              "attrs": {
+                                                "fill": "none",
+                                                "height": "5",
+                                                "viewBox": "0 0 14 8",
+                                                "width": "8",
+                                              },
+                                              "children": [
+                                                {
+                                                  "attrs": {
+                                                    "d": "M1 1L7 7L13 1",
+                                                    "stroke": "currentColor",
+                                                    "stroke-linecap": "round",
+                                                    "stroke-linejoin": "round",
+                                                    "stroke-width": "2.1",
+                                                  },
+                                                  "tag": "path",
+                                                },
+                                              ],
+                                              "class": [
+                                                "duration-base",
+                                                "ease-out-expo",
+                                                "ml-[5px]",
+                                                "rotate-0",
+                                                "shrink-0",
+                                                "text-fg-muted",
+                                                "transition-transform",
+                                              ],
+                                              "tag": "svg",
                                             },
                                           ],
                                           "class": [
+                                            "bg-fill",
+                                            "box-border",
+                                            "duration-fast",
                                             "flex",
-                                            "flex-1",
-                                            "h-full",
-                                            "min-w-0",
-                                            "relative",
+                                            "h-[23px]",
+                                            "hover:bg-fill-hover",
+                                            "items-center",
+                                            "justify-between",
+                                            "px-[8px]",
+                                            "rounded-md",
+                                            "text-body",
+                                            "text-fg",
+                                            "transition-colors",
                                           ],
-                                          "tag": "span",
+                                          "tag": "button",
                                         },
                                       ],
                                       "class": [
-                                        "bg-inset",
-                                        "cursor-text",
-                                        "flex",
-                                        "gap-[4px]",
-                                        "h-[23px]",
-                                        "items-center",
-                                        "px-[6px]",
                                         "relative",
-                                        "rounded-md",
                                       ],
-                                      "style": {
-                                        "width": "54px",
-                                      },
-                                      "tag": "label",
-                                    },
-                                  ],
-                                  "class": [
-                                    "flex",
-                                    "gap-[8px]",
-                                    "items-center",
-                                  ],
-                                  "tag": "div",
-                                },
-                              ],
-                              "class": [
-                                "flex",
-                                "items-center",
-                                "justify-between",
-                                "min-h-[32px]",
-                                "w-full",
-                              ],
-                              "tag": "div",
-                            },
-                            {
-                              "children": [
-                                {
-                                  "class": [
-                                    "text-fg-muted",
-                                    "text-label",
-                                  ],
-                                  "tag": "p",
-                                  "text": "elementKinds.cursorTracker.returnMs",
-                                },
-                                {
-                                  "children": [
-                                    {
-                                      "children": [
-                                        {
-                                          "children": [
-                                            {
-                                              "attrs": {
-                                                "inputmode": "numeric",
-                                                "title": "Expressions supported: + - * / ( )",
-                                                "type": "text",
-                                                "value": "150ms",
-                                              },
-                                              "class": [
-                                                "bg-transparent",
-                                                "h-full",
-                                                "tabular-nums",
-                                                "text-body",
-                                                "text-center",
-                                                "text-ellipsis",
-                                                "text-fg",
-                                                "w-full",
-                                              ],
-                                              "tag": "input",
-                                            },
-                                          ],
-                                          "class": [
-                                            "flex",
-                                            "flex-1",
-                                            "h-full",
-                                            "min-w-0",
-                                            "relative",
-                                          ],
-                                          "tag": "span",
-                                        },
-                                      ],
-                                      "class": [
-                                        "bg-inset",
-                                        "cursor-text",
-                                        "flex",
-                                        "gap-[4px]",
-                                        "h-[23px]",
-                                        "items-center",
-                                        "px-[6px]",
-                                        "relative",
-                                        "rounded-md",
-                                      ],
-                                      "style": {
-                                        "width": "54px",
-                                      },
-                                      "tag": "label",
+                                      "tag": "div",
                                     },
                                   ],
                                   "class": [
@@ -159959,7 +159470,7 @@ exports[`속성 패널 DOM 약속 > 키와 커서 트래커 1`] = `
                                     "text-label",
                                   ],
                                   "tag": "p",
-                                  "text": "elementKinds.cursorTracker.mode",
+                                  "text": "elementKinds.cursorTracker.aspect",
                                 },
                                 {
                                   "children": [
@@ -159977,7 +159488,7 @@ exports[`속성 패널 DOM 약속 > 키와 커서 트래커 1`] = `
                                                 "truncate",
                                               ],
                                               "tag": "span",
-                                              "text": "elementKinds.cursorTracker.modeMotion",
+                                              "text": "elementKinds.cursorTracker.aspectLocked",
                                             },
                                             {
                                               "attrs": {
@@ -160059,139 +159570,79 @@ exports[`속성 패널 DOM 약속 > 키와 커서 트래커 1`] = `
                                     "text-label",
                                   ],
                                   "tag": "p",
-                                  "text": "elementKinds.cursorTracker.sensitivity",
+                                  "text": "elementKinds.cursorTracker.monitor",
                                 },
                                 {
                                   "children": [
                                     {
                                       "children": [
                                         {
+                                          "attrs": {
+                                            "aria-expanded": "false",
+                                            "aria-haspopup": "listbox",
+                                            "type": "button",
+                                          },
                                           "children": [
                                             {
-                                              "attrs": {
-                                                "inputmode": "decimal",
-                                                "title": "Expressions supported: + - * / ( )",
-                                                "type": "text",
-                                                "value": "1×",
-                                              },
                                               "class": [
-                                                "bg-transparent",
-                                                "h-full",
-                                                "tabular-nums",
-                                                "text-body",
-                                                "text-center",
-                                                "text-ellipsis",
-                                                "text-fg",
-                                                "w-full",
+                                                "truncate",
                                               ],
-                                              "tag": "input",
+                                              "tag": "span",
+                                              "text": "elementKinds.cursorTracker.monitorPrimary",
+                                            },
+                                            {
+                                              "attrs": {
+                                                "fill": "none",
+                                                "height": "5",
+                                                "viewBox": "0 0 14 8",
+                                                "width": "8",
+                                              },
+                                              "children": [
+                                                {
+                                                  "attrs": {
+                                                    "d": "M1 1L7 7L13 1",
+                                                    "stroke": "currentColor",
+                                                    "stroke-linecap": "round",
+                                                    "stroke-linejoin": "round",
+                                                    "stroke-width": "2.1",
+                                                  },
+                                                  "tag": "path",
+                                                },
+                                              ],
+                                              "class": [
+                                                "duration-base",
+                                                "ease-out-expo",
+                                                "ml-[5px]",
+                                                "rotate-0",
+                                                "shrink-0",
+                                                "text-fg-muted",
+                                                "transition-transform",
+                                              ],
+                                              "tag": "svg",
                                             },
                                           ],
                                           "class": [
+                                            "bg-fill",
+                                            "box-border",
+                                            "duration-fast",
                                             "flex",
-                                            "flex-1",
-                                            "h-full",
-                                            "min-w-0",
-                                            "relative",
+                                            "h-[23px]",
+                                            "hover:bg-fill-hover",
+                                            "items-center",
+                                            "justify-between",
+                                            "px-[8px]",
+                                            "rounded-md",
+                                            "text-body",
+                                            "text-fg",
+                                            "transition-colors",
                                           ],
-                                          "tag": "span",
+                                          "tag": "button",
                                         },
                                       ],
                                       "class": [
-                                        "bg-inset",
-                                        "cursor-text",
-                                        "flex",
-                                        "gap-[4px]",
-                                        "h-[23px]",
-                                        "items-center",
-                                        "px-[6px]",
                                         "relative",
-                                        "rounded-md",
                                       ],
-                                      "style": {
-                                        "width": "54px",
-                                      },
-                                      "tag": "label",
-                                    },
-                                  ],
-                                  "class": [
-                                    "flex",
-                                    "gap-[8px]",
-                                    "items-center",
-                                  ],
-                                  "tag": "div",
-                                },
-                              ],
-                              "class": [
-                                "flex",
-                                "items-center",
-                                "justify-between",
-                                "min-h-[32px]",
-                                "w-full",
-                              ],
-                              "tag": "div",
-                            },
-                            {
-                              "children": [
-                                {
-                                  "class": [
-                                    "text-fg-muted",
-                                    "text-label",
-                                  ],
-                                  "tag": "p",
-                                  "text": "elementKinds.cursorTracker.returnMs",
-                                },
-                                {
-                                  "children": [
-                                    {
-                                      "children": [
-                                        {
-                                          "children": [
-                                            {
-                                              "attrs": {
-                                                "inputmode": "numeric",
-                                                "title": "Expressions supported: + - * / ( )",
-                                                "type": "text",
-                                                "value": "150ms",
-                                              },
-                                              "class": [
-                                                "bg-transparent",
-                                                "h-full",
-                                                "tabular-nums",
-                                                "text-body",
-                                                "text-center",
-                                                "text-ellipsis",
-                                                "text-fg",
-                                                "w-full",
-                                              ],
-                                              "tag": "input",
-                                            },
-                                          ],
-                                          "class": [
-                                            "flex",
-                                            "flex-1",
-                                            "h-full",
-                                            "min-w-0",
-                                            "relative",
-                                          ],
-                                          "tag": "span",
-                                        },
-                                      ],
-                                      "class": [
-                                        "bg-inset",
-                                        "cursor-text",
-                                        "flex",
-                                        "gap-[4px]",
-                                        "h-[23px]",
-                                        "items-center",
-                                        "px-[6px]",
-                                        "relative",
-                                        "rounded-md",
-                                      ],
-                                      "style": {
-                                        "width": "54px",
-                                      },
-                                      "tag": "label",
+                                      "tag": "div",
                                     },
                                   ],
                                   "class": [

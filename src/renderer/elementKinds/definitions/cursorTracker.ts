@@ -14,7 +14,7 @@ const position = (values: { mode: string }) => values.mode === 'position';
 const label = (name: string) => `elementKinds.cursorTracker.${name}`;
 
 // 커서 트래커 (이슈 #222) - 마우스 이동을 점과 궤적으로 그린다
-// A(motion): 하드웨어 이동량 × 감도, 점이 중앙으로 돌아온다
+// A(motion): 하드웨어 이동량 × 감도, 점이 중앙으로 돌아온다 - 패널에 노출하지 않음
 // B(position): 모니터 영역을 패드에 대응, 비율 고정(모니터 비율) / 자유(늘려 채우기)
 export const cursorTrackerKind = defineElementKind(
   {
@@ -24,7 +24,7 @@ export const cursorTrackerKind = defineElementKind(
       {
         name: 'mode',
         value: { type: 'enum', options: ['motion', 'position'] },
-        default: 'motion',
+        default: 'position',
       },
       {
         name: 'sensitivity',
@@ -98,17 +98,6 @@ export const cursorTrackerKind = defineElementKind(
     panel: [
       {
         rows: [
-          {
-            field: 'mode',
-            label: label('mode'),
-            control: {
-              type: 'select',
-              options: [
-                { value: 'motion', label: label('modeMotion') },
-                { value: 'position', label: label('modePosition') },
-              ],
-            },
-          },
           {
             field: 'sensitivity',
             label: label('sensitivity'),
