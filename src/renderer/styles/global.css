@@ -310,6 +310,11 @@ input[type='number']::-webkit-outer-spin-button {
   );
 }
 
+/* 표면 묶음을 쓰는 트리 종류(커서 트래커 등)도 키와 같은 기본 립 */
+:where([data-element-surface] > [data-gradient-border-ring]) {
+  background: var(--dmn-border-gradient-image-default, none);
+}
+
 :where([data-key-element][data-state='inactive']) {
   box-shadow: var(--key-shadow, var(--dmn-key-shadow-default, none));
 }

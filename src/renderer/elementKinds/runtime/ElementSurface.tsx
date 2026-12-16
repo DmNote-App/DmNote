@@ -86,6 +86,7 @@ const ElementSurface = ({
         border: ring ? undefined : `${border.width}px solid ${border.color}`,
         boxShadow: elementShadowToCss(shadow),
       }}
+      data-element-surface="true"
     >
       {ring ? (
         <span
