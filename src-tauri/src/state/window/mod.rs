@@ -1,3 +1,4 @@
+pub(crate) mod file_drop;
 #[cfg(target_os = "macos")]
 pub(crate) mod macos_frame_rate;
 #[cfg(target_os = "macos")]

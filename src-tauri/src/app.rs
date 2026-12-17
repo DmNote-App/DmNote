@@ -330,6 +330,7 @@ pub fn run() {
             commands::keys::key_sound::key_sound_get_output_state,
             commands::keys::sound::sound_load,
             commands::keys::sound::sound_pick_source,
+            commands::keys::sound::sound_read_dropped,
             commands::keys::sound::sound_list,
             commands::keys::sound::sound_set_hidden,
             commands::keys::sound::sound_set_enabled,

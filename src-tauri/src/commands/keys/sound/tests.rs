@@ -4,8 +4,8 @@ use super::{
     ensure_existing_sound_edit_target, remove_sound_entry_and_references,
     replace_processed_wav_with, resolve_sound_path_key_from_keys,
     restore_interrupted_processed_wav_backup_with, sound_library_needs_reconcile,
-    stale_sound_library_keys, validate_sound_path, PreparedAtomicReplace,
-    SoundReferenceChangeEvent,
+    stale_sound_library_keys, validate_dropped_sound_path, validate_sound_path,
+    PreparedAtomicReplace, SoundReferenceChangeEvent,
 };
 use crate::{
     defaults::default_positions,
@@ -839,4 +839,22 @@ fn processed_wav_atomic_write_survives_file_size_limit() {
     }
 
     let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn dropped_sound_read_allows_only_last_dropped_supported_files() {
+    use crate::state::window::file_drop::remember_dropped_for_test;
+    let dropped = std::path::PathBuf::from("/tmp/dropped/Click.MP3");
+    let text = std::path::PathBuf::from("/tmp/dropped/notes.txt");
+    remember_dropped_for_test(vec![dropped.clone(), text.clone()]);
+
+    assert!(validate_dropped_sound_path(&dropped).is_ok());
+    // 지원하지 않는 확장자는 놓였어도 거부
+    assert!(validate_dropped_sound_path(&text).is_err());
+    // 놓인 적 없는 경로는 거부
+    assert!(validate_dropped_sound_path(Path::new("/tmp/dropped/other.mp3")).is_err());
+
+    // 다음 끌어놓기가 이전 허용 목록을 대체
+    remember_dropped_for_test(vec![]);
+    assert!(validate_dropped_sound_path(&dropped).is_err());
 }

@@ -14,6 +14,9 @@ pub(super) fn attach_main_window_event_handler(
 
     let main_window = window.clone();
     window.on_window_event(move |event| match event {
+        WindowEvent::DragDrop(drag_drop) => {
+            crate::state::window::file_drop::handle_drag_drop_event(&app_handle, drag_drop);
+        }
         WindowEvent::ThemeChanged(theme)
             if app_handle.state::<AppState>().store.snapshot().ui_theme == UiTheme::System =>
         {

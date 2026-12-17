@@ -28,9 +28,12 @@ export interface SoundPickSourceResult {
   audioBase64?: string;
 }
 
-// 트림 시트 원본 선택 전용 — 플러그인 dmn.sound에는 노출하지 않는다
+// 트림 시트 원본 선택·끌어놓기 전용 — 플러그인 dmn.sound에는 노출하지 않는다
 export const pickSoundSource = () =>
   invoke<SoundPickSourceResult>('sound_pick_source');
+
+export const readDroppedSoundSource = (path: string) =>
+  invoke<SoundPickSourceResult>('sound_read_dropped', { path });
 
 export const soundApi = {
   load: () =>

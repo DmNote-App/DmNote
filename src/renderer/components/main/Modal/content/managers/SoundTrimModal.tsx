@@ -20,7 +20,12 @@ import {
 } from './soundTrimModel';
 import { createSoundTrimPlaybackRuntime } from './soundTrimPlaybackRuntime';
 import { useSoundTrimWaveformSession } from './useSoundTrimWaveformSession';
-import { pickSoundSourceFile } from './pickSoundSourceFile';
+import {
+  pickSoundSourceFile,
+  readDroppedSoundFile,
+} from './pickSoundSourceFile';
+import { pickDroppedSoundPath } from './soundFileDrop';
+import { useSoundFileDrop } from './useSoundFileDrop';
 
 interface SoundTrimModalProps {
   isOpen: boolean;
@@ -381,6 +386,29 @@ const SoundTrimModal = ({
     );
   };
 
+  const handleDroppedPaths = (paths: string[]) => {
+    if (isDecoding) return;
+    const path = pickDroppedSoundPath(paths);
+    if (!path) {
+      setErrorText(t('soundTrimModal.decodeError'));
+      return;
+    }
+    readDroppedSoundFile(path).then(
+      (file) => {
+        if (file) void processFile(file);
+      },
+      (error: unknown) => {
+        console.error('Failed to read dropped sound file:', error);
+        setErrorText(t('soundTrimModal.decodeError'));
+      },
+    );
+  };
+
+  const isDragOver = useSoundFileDrop({
+    enabled: isOpen && !isEditMode && !isSaving,
+    onDrop: handleDroppedPaths,
+  });
+
   const { handleWaveformPointerDown } = useSoundTrimWaveformSession({
     isOpen,
     audioBuffer,
@@ -509,7 +537,11 @@ const SoundTrimModal = ({
       {/* 본문 — 상단: 파형 히어로 스테이지, 하단: 트랜스포트 데크 */}
       <div className="flex-1 min-h-0 flex flex-col gap-[12px]">
         {/* 파형 카드 — 카드 내부를 통째로 채우는 풀블리드 캔버스 */}
-        <div className="flex-1 min-w-0 min-h-0 bg-fill-faint rounded-surface p-[10px] flex flex-col">
+        <div
+          className={`flex-1 min-w-0 min-h-0 bg-fill-faint rounded-surface p-[10px] flex flex-col transition-shadow duration-fast ${
+            isDragOver ? 'shadow-focus-ring' : ''
+          }`}
+        >
           <div
             ref={attachWaveformHost}
             data-sound-waveform="true"

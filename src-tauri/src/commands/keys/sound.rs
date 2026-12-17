@@ -263,6 +263,27 @@ pub async fn sound_pick_source(
     run_blocking(app, move |_app, _state| read_sound_source(&path)).await
 }
 
+/// 메인 창에 끌어놓은 원본 오디오를 읽어 반환 - 방금 놓인 파일과 지원 확장자만 허용
+#[tauri::command]
+pub async fn sound_read_dropped(
+    app: tauri::AppHandle,
+    path: String,
+) -> CmdResult<SoundPickSourceResponse> {
+    let path = PathBuf::from(path);
+    validate_dropped_sound_path(&path)?;
+    run_blocking(app, move |_app, _state| read_sound_source(&path)).await
+}
+
+fn validate_dropped_sound_path(path: &Path) -> CmdResult<()> {
+    if !crate::state::window::file_drop::was_dropped(path) {
+        return Err(CommandError::msg("끌어놓은 파일이 아닙니다."));
+    }
+    if !is_supported_sound_file(path) {
+        return Err(CommandError::msg("지원하지 않는 사운드 형식입니다."));
+    }
+    Ok(())
+}
+
 fn read_sound_source(path: &Path) -> CmdResult<SoundPickSourceResponse> {
     let bytes =
         fs::read(path).map_err(|e| CommandError::msg(format!("사운드 파일 읽기 실패: {e}")))?;
