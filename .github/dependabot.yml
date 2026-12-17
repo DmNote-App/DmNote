@@ -5,6 +5,8 @@ updates:
     directories: ['/', '/.github/actions/*']
     schedule:
       interval: weekly
+    # 자동 버전 업데이트 PR 끔 — 다시 켤 때 이 줄을 지운다
+    open-pull-requests-limit: 0
     groups:
       actions:
         patterns: ['*']
@@ -12,7 +14,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    open-pull-requests-limit: 3
+    # 자동 버전 업데이트 PR 끔 — 다시 켤 때 3으로 되돌린다
+    open-pull-requests-limit: 0
     ignore:
       # Hooks 린트 7.1 전환은 React Compiler bail-out 정리와 함께 별도 과제로 진행 — 완료 시 제거
       - dependency-name: eslint-plugin-react-hooks
@@ -56,7 +59,8 @@ updates:
     directory: /src-tauri
     schedule:
       interval: weekly
-    open-pull-requests-limit: 3
+    # 자동 버전 업데이트 PR 끔 — 다시 켤 때 3으로 되돌린다
+    open-pull-requests-limit: 0
     ignore:
       # cocoa 0.23+: 크레이트 전체가 deprecated — objc2 이전 과제 완료 시 제거
       - dependency-name: cocoa
