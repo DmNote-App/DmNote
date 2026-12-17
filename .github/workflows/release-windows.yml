@@ -208,7 +208,7 @@ jobs:
 
           resolve_tag_commit() {
             local commit
-            if commit="$(gh api "repos/${GITHUB_REPOSITORY}/commits/tags/${TAG}" --jq .sha 2>/dev/null)"; then
+            if commit="$(gh api "repos/${GITHUB_REPOSITORY}/commits/refs/tags/${TAG}" --jq .sha 2>/dev/null)"; then
               printf '%s\n' "$commit"
             fi
           }
@@ -580,7 +580,7 @@ jobs:
           ZIP_PATH="dist/windows-final/DM.NOTE.v.${VERSION}.zip"
 
           # 승인 대기 동안 태그가 바뀌었으면 업로드하지 않음
-          TAG_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/commits/tags/${TAG}" --jq .sha)"
+          TAG_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/commits/refs/tags/${TAG}" --jq .sha)"
           if [ "$TAG_SHA" != "$RELEASE_SHA" ]; then
             echo "::error::원격 태그 $TAG 대상 불일치: actual=$TAG_SHA expected=$RELEASE_SHA"
             exit 1

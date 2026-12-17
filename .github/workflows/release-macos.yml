@@ -186,7 +186,7 @@ jobs:
 
           resolve_tag_commit() {
             local commit
-            if commit="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${TAG}" --jq .sha 2>/dev/null)"; then
+            if commit="$(gh api "repos/${GITHUB_REPOSITORY}/commits/refs/tags/${TAG}" --jq .sha 2>/dev/null)"; then
               printf '%s\n' "$commit"
             fi
           }
