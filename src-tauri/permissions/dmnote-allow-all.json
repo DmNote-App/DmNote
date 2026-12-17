@@ -145,6 +145,7 @@
           "sound_list",
           "sound_load",
           "sound_load_original",
+          "sound_pick_source",
           "sound_rename",
           "sound_save_processed_wav",
           "sound_set_enabled",

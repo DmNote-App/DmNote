@@ -231,6 +231,52 @@ pub async fn sound_load(
     .await
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SoundPickSourceResponse {
+    pub success: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub audio_base64: Option<String>,
+}
+
+/// 트림 시트에 불러올 원본 오디오를 네이티브 대화상자로 골라 내용을 반환 (라이브러리 변경 없음).
+/// WebView 파일 입력은 관리자 권한으로 실행된 Windows WebView2에서 대화상자가 열리지 않는다
+#[tauri::command]
+pub async fn sound_pick_source(
+    app: tauri::AppHandle,
+    window: WebviewWindow,
+) -> CmdResult<SoundPickSourceResponse> {
+    let picked = parented_file_dialog(&window, "Audio", &SUPPORTED_SOUND_EXTENSIONS)
+        .pick_file()
+        .await;
+
+    let Some(file) = picked else {
+        return Ok(SoundPickSourceResponse {
+            success: false,
+            file_name: None,
+            audio_base64: None,
+        });
+    };
+    let path = file.path().to_path_buf();
+    run_blocking(app, move |_app, _state| read_sound_source(&path)).await
+}
+
+fn read_sound_source(path: &Path) -> CmdResult<SoundPickSourceResponse> {
+    let bytes =
+        fs::read(path).map_err(|e| CommandError::msg(format!("사운드 파일 읽기 실패: {e}")))?;
+    let file_name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    Ok(SoundPickSourceResponse {
+        success: true,
+        file_name: Some(file_name),
+        audio_base64: Some(BASE64_STANDARD.encode(&bytes)),
+    })
+}
+
 #[tauri::command]
 pub async fn sound_list(app: tauri::AppHandle) -> CmdResult<Vec<SoundListItem>> {
     // 디렉터리 스캔은 번호표 밖 - OBS 클라이언트도 부르는 읽기 경로가 저장 큐를 막지 않게.

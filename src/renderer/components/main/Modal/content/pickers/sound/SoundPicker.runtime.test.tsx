@@ -26,6 +26,7 @@ interface TrimModalCapture {
   isOpen: boolean;
   onClose: () => void;
   onSaved: (soundPath: string) => void;
+  initialFile?: File | null;
 }
 
 const mocks = vi.hoisted(() => ({
@@ -43,9 +44,11 @@ const apiMocks = vi.hoisted(() => ({
   remove: vi.fn(),
   rename: vi.fn(),
   setHidden: vi.fn(),
+  pickSource: vi.fn(),
 }));
 
 vi.mock('@api/modules/resources/resourceApi', () => ({
+  pickSoundSource: () => apiMocks.pickSource(),
   soundApi: {
     remove: (...args: unknown[]) => apiMocks.remove(...args),
     rename: (...args: unknown[]) => apiMocks.rename(...args),
@@ -203,6 +206,7 @@ describe('SoundPicker library runtime contract', () => {
     apiMocks.remove.mockResolvedValue(undefined);
     apiMocks.rename.mockResolvedValue(undefined);
     apiMocks.setHidden.mockResolvedValue(undefined);
+    apiMocks.pickSource.mockResolvedValue({ success: false });
     window.api = {
       sound: { list: apiMocks.list },
       ui: { dialog: { confirm: apiMocks.confirm } },
@@ -275,6 +279,60 @@ describe('SoundPicker library runtime contract', () => {
     expect(container.querySelector('input[type="text"]')).not.toBeNull();
     act(() => mocks.trim?.onClose());
     expect(mocks.trim?.isOpen).toBe(false);
+  });
+
+  it('사운드 추가는 시트를 먼저 띄우고 네이티브 대화상자에서 고른 파일을 넘긴다', async () => {
+    const picked = deferred<{
+      success: boolean;
+      fileName?: string;
+      audioBase64?: string;
+    }>();
+    apiMocks.pickSource.mockReturnValueOnce(picked.promise);
+    await render();
+    await settle();
+
+    act(() => mocks.page?.onAdd());
+    expect(apiMocks.pickSource).toHaveBeenCalledTimes(1);
+    expect(mocks.trim?.isOpen).toBe(true);
+    expect(mocks.trim?.initialFile).toBeNull();
+
+    picked.resolve({
+      success: true,
+      fileName: 'click.mp3',
+      audioBase64: btoa('abc'),
+    });
+    await settle();
+
+    const file = mocks.trim?.initialFile;
+    expect(file).toBeInstanceOf(File);
+    expect(file?.name).toBe('click.mp3');
+    expect(new Uint8Array(await file!.arrayBuffer())).toEqual(
+      new Uint8Array([97, 98, 99]),
+    );
+  });
+
+  it('대화상자 취소는 빈 시트를 유지하고, 닫힌 시트에는 늦은 선택을 넣지 않는다', async () => {
+    await render();
+    await settle();
+
+    act(() => mocks.page?.onAdd());
+    await settle();
+    expect(mocks.trim?.isOpen).toBe(true);
+    expect(mocks.trim?.initialFile).toBeNull();
+    act(() => mocks.trim?.onClose());
+
+    const picked = deferred<{
+      success: boolean;
+      fileName?: string;
+      audioBase64?: string;
+    }>();
+    apiMocks.pickSource.mockReturnValueOnce(picked.promise);
+    act(() => mocks.page?.onAdd());
+    act(() => mocks.trim?.onClose());
+    picked.resolve({ success: true, fileName: 'late.wav', audioBase64: '' });
+    await settle();
+    expect(mocks.trim?.isOpen).toBe(false);
+    expect(mocks.trim?.initialFile).toBeNull();
   });
 
   it('선택 행은 빈 문자열로 해제하고 비선택 행은 raw path를 전달한다', async () => {

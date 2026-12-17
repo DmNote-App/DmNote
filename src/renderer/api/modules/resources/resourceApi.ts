@@ -22,6 +22,16 @@ export const imageApi = {
     ),
 };
 
+export interface SoundPickSourceResult {
+  success: boolean;
+  fileName?: string;
+  audioBase64?: string;
+}
+
+// 트림 시트 원본 선택 전용 — 플러그인 dmn.sound에는 노출하지 않는다
+export const pickSoundSource = () =>
+  invoke<SoundPickSourceResult>('sound_pick_source');
+
 export const soundApi = {
   load: () =>
     invokeEditorWrite<import('@src/types/plugin/api').SoundLoadResult>(

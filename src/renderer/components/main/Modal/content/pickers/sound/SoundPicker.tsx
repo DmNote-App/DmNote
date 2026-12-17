@@ -14,6 +14,7 @@ import {
 import MoreVerticalIcon from '../MoreVerticalIcon';
 import { usePickerItemMenu } from '@hooks/usePickerItemMenu';
 import SoundTrimModal from '../../managers/SoundTrimModal';
+import { pickSoundSourceFile } from '../../managers/pickSoundSourceFile';
 import { useEditSessionCompletionGuard } from '@src/renderer/contexts/EditSessionScope';
 
 import type { CompletionBinding } from '@src/renderer/contexts/EditSessionScope';
@@ -62,7 +63,6 @@ const SoundPicker = ({
   const [renameValue, setRenameValue] = useState('');
   const renameInputRef = useRef<HTMLInputElement>(null);
   const renameCancelledRef = useRef(false);
-  const addFileInputRef = useRef<HTMLInputElement>(null);
   const loadRequestRef = useRef(0);
   const isOpenRef = useRef(open);
   const pendingSoundActionsRef = useRef(new Set<string>());
@@ -176,15 +176,6 @@ const SoundPicker = ({
     return translated && translated !== 'common.more' ? translated : '더보기';
   })();
 
-  const handleAddFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (addFileInputRef.current) {
-      addFileInputRef.current.value = '';
-    }
-    if (!file) return;
-    setTrimState({ mode: 'create', file });
-  };
-
   const handleTrimSaved = (soundPath: string) => {
     // 사운드 파일은 이미 저장됐다. 대상이 갈렸으면 연결만 하지 않는다
     // (element-id 결합이면 ID applier가 유효성을 판정하므로 통과)
@@ -199,7 +190,20 @@ const SoundPicker = ({
     if (request.mode === 'create') {
       // 시트를 먼저 띄우고 대화상자를 열어 닫힘 순간 캔버스 노출 방지
       setTrimState({ mode: 'create', file: null });
-      addFileInputRef.current?.click();
+      pickSoundSourceFile().then(
+        (file) => {
+          if (!file) return;
+          // 대화상자가 떠 있는 사이 시트가 바뀌었으면 끼어들지 않는다
+          setTrimState((current) =>
+            current?.mode === 'create' && current.file === null
+              ? { mode: 'create', file }
+              : current,
+          );
+        },
+        (error: unknown) => {
+          console.error('Failed to pick sound file:', error);
+        },
+      );
     } else {
       setTrimState({ mode: 'edit', item: request.item });
     }
@@ -307,14 +311,6 @@ const SoundPicker = ({
         onAdd={() => openTrimSheet({ mode: 'create' })}
         addLabel={t('soundPicker.add') || '사운드 추가'}
         addRowPlacement="start"
-      />
-
-      <input
-        ref={addFileInputRef}
-        type="file"
-        accept="audio/*"
-        className="hidden"
-        onChange={handleAddFileChange}
       />
 
       {menu.renderKey !== null && (

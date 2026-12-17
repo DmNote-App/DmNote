@@ -20,6 +20,7 @@ import {
 } from './soundTrimModel';
 import { createSoundTrimPlaybackRuntime } from './soundTrimPlaybackRuntime';
 import { useSoundTrimWaveformSession } from './useSoundTrimWaveformSession';
+import { pickSoundSourceFile } from './pickSoundSourceFile';
 
 interface SoundTrimModalProps {
   isOpen: boolean;
@@ -48,7 +49,6 @@ const SoundTrimModal = ({
   continuousInputStrategy = 'frame',
 }: SoundTrimModalProps) => {
   const { t } = useTranslation();
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const waveformRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // 시트 본문은 첫 paint 뒤에 붙는다(FullSurfaceModalLayout after-paint). 파형 노드에
@@ -189,9 +189,6 @@ const SoundTrimModal = ({
     middleDragCleanupRef.current?.();
     handleDragCleanupRef.current?.();
     setCustomCursorHover(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
   };
   const resetState = () => {
     resetStateImpl.current();
@@ -373,13 +370,15 @@ const SoundTrimModal = ({
   }, [isOpen, isPlaying, redrawWaveformStatic]);
 
   const selectFile = () => {
-    fileInputRef.current?.click();
-  };
-
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    void processFile(file);
+    pickSoundSourceFile().then(
+      (file) => {
+        if (file) void processFile(file);
+      },
+      (error: unknown) => {
+        console.error('Failed to pick sound file:', error);
+        setErrorText(t('soundTrimModal.decodeError'));
+      },
+    );
   };
 
   const { handleWaveformPointerDown } = useSoundTrimWaveformSession({
@@ -626,16 +625,6 @@ const SoundTrimModal = ({
           </p>
         ) : null}
       </div>
-
-      {!isEditMode ? (
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="audio/*"
-          className="hidden"
-          onChange={handleFileChange}
-        />
-      ) : null}
     </FullSurfaceModalLayout>
   );
 };
