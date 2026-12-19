@@ -13,7 +13,10 @@ const LOG_FILE_NAME: &str = "diag-log.txt";
 const APP_LOG_FILE_NAME: &str = "dm-note-log.txt";
 const ADMIN_EXE: &str = "dm-note.exe";
 const NO_ADMIN_EXE: &str = "dm-note-noadmin.exe";
+const DIAG_EXE: &str = "dmnote-diag.exe";
 const RUN_WAIT: Duration = Duration::from_secs(25);
+#[cfg_attr(not(windows), allow(dead_code))]
+const RUNAS_RETURN_WAIT: Duration = Duration::from_secs(180);
 
 // 보안 프로그램 프로세스 이름 일부 (개인 정보를 줄이려고 전체 목록 대신 이 이름만 남긴다)
 const SECURITY_PROCESS_HINTS: &[&str] = &[
@@ -103,6 +106,46 @@ fn unix_ms() -> u128 {
 
 // 콘솔 코드 페이지와 무관하게 읽을 수 있도록 손실 변환
 fn decode(bytes: &[u8]) -> String {
+    match std::str::from_utf8(bytes) {
+        Ok(text) => text.to_string(),
+        Err(_) => decode_oem(bytes),
+    }
+}
+
+// 중국어 로캘 등에서 콘솔 도구는 OEM 코드 페이지(예: 936)로 출력한다
+#[cfg(windows)]
+fn decode_oem(bytes: &[u8]) -> String {
+    use windows_sys::Win32::Globalization::{MultiByteToWideChar, CP_OEMCP};
+    if bytes.is_empty() || bytes.len() > i32::MAX as usize {
+        return String::from_utf8_lossy(bytes).into_owned();
+    }
+    unsafe {
+        let needed = MultiByteToWideChar(
+            CP_OEMCP,
+            0,
+            bytes.as_ptr(),
+            bytes.len() as i32,
+            std::ptr::null_mut(),
+            0,
+        );
+        if needed <= 0 {
+            return String::from_utf8_lossy(bytes).into_owned();
+        }
+        let mut wide = vec![0u16; needed as usize];
+        let written = MultiByteToWideChar(
+            CP_OEMCP,
+            0,
+            bytes.as_ptr(),
+            bytes.len() as i32,
+            wide.as_mut_ptr(),
+            needed,
+        );
+        String::from_utf16_lossy(&wide[..written.max(0) as usize])
+    }
+}
+
+#[cfg(not(windows))]
+fn decode_oem(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
 }
 
@@ -138,7 +181,7 @@ fn powershell(log: &mut Log, label: &str, script: &str) {
             "-ExecutionPolicy",
             "Bypass",
             "-Command",
-            script,
+            &format!("[Console]::OutputEncoding = [Text.Encoding]::UTF8; {script}"),
         ],
     );
 }
@@ -349,13 +392,25 @@ fn collect_files(log: &mut Log, dir: &Path) {
             ));
         }
     }
-    for name in [ADMIN_EXE, NO_ADMIN_EXE, "dmnote-diag.exe"] {
-        let path = dir.join(name);
-        if !path.exists() {
+    for name in [ADMIN_EXE, NO_ADMIN_EXE, DIAG_EXE] {
+        if !dir.join(name).exists() {
             log.line(&format!("{name}: MISSING"));
+        }
+    }
+    let mut exes = vec![
+        ADMIN_EXE.to_string(),
+        NO_ADMIN_EXE.to_string(),
+        DIAG_EXE.to_string(),
+    ];
+    exes.extend(original_exes(dir));
+    for name in exes {
+        let path = dir.join(&name);
+        if !path.exists() {
             continue;
         }
         let path_text = path.to_string_lossy().to_string();
+        let signer_cert = std::env::temp_dir().join("dmnote-diag-signer.cer");
+        let _ = std::fs::remove_file(&signer_cert);
         log_command(
             log,
             "sha256",
@@ -367,14 +422,106 @@ fn collect_files(log: &mut Log, dir: &Path) {
             Ok(text) => log.raw(&format!("--- {name} Zone.Identifier:\n{text}")),
             Err(_) => log.raw(&format!("--- {name} Zone.Identifier: (none)")),
         }
+        // 서명된 파일이면 인증서 체인·폐기 확인(CRL/OCSP)까지 - UAC 확인 단계가 같은 검사를 한다
         powershell(
             log,
             &format!("{name} signature"),
             &format!(
-                "Get-AuthenticodeSignature -LiteralPath '{}' | Select-Object Status, StatusMessage | Format-List | Out-String -Width 400",
-                path_text.replace('\'', "''")
+                "$s = Get-AuthenticodeSignature -LiteralPath '{}'; \
+                 $s | Select-Object Status, StatusMessage | Format-List | Out-String -Width 400; \
+                 if ($s.SignerCertificate) {{ \
+                   [IO.File]::WriteAllBytes('{}', $s.SignerCertificate.RawData) }}",
+                path_text.replace('\'', "''"),
+                signer_cert.to_string_lossy().replace('\'', "''")
             ),
         );
+        if signer_cert.exists() {
+            let started = Instant::now();
+            log_command(
+                log,
+                &format!("{name} signer certificate chain + revocation (urlfetch)"),
+                "certutil.exe",
+                &["-urlfetch", "-verify", &signer_cert.to_string_lossy()],
+            );
+            log.raw(&format!(
+                "--- {name} urlfetch verify took {} ms",
+                started.elapsed().as_millis()
+            ));
+            let _ = std::fs::remove_file(&signer_cert);
+        }
+    }
+}
+
+fn is_dm_note_name(name: &str) -> bool {
+    let lower = name.to_lowercase();
+    ["dm-note", "dm.note", "dm note", "dmnote"]
+        .iter()
+        .any(|needle| lower.contains(needle))
+        && !lower.contains("diag")
+}
+
+// 진단 빌드 외의 DM NOTE exe - 사용자가 넣어 둔 원래 실행 파일 (최대 2개)
+fn original_exes(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(dir)
+        .map(|entries| {
+            entries
+                .flatten()
+                .map(|entry| entry.file_name().to_string_lossy().to_string())
+                .filter(|name| {
+                    let lower = name.to_lowercase();
+                    lower.ends_with(".exe")
+                        && is_dm_note_name(name)
+                        && ![ADMIN_EXE, NO_ADMIN_EXE, DIAG_EXE]
+                            .iter()
+                            .any(|known| lower == known.to_lowercase())
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    names.sort();
+    names.truncate(2);
+    names
+}
+
+// DM NOTE 관련 프로세스 (이름 (pid))
+fn related_processes() -> Vec<String> {
+    let Ok(output) = Command::new("tasklist.exe")
+        .args(["/fo", "csv", "/nh"])
+        .output()
+    else {
+        return Vec::new();
+    };
+    decode(&output.stdout)
+        .lines()
+        .filter_map(|line| {
+            let mut fields = line.split("\",\"");
+            let name = fields.next()?.trim_matches('"').to_string();
+            let pid = fields.next()?.trim_matches('"').to_string();
+            let lower = name.to_lowercase();
+            let related = is_dm_note_name(&name);
+            (related || lower == "msedgewebview2.exe").then(|| format!("{name} ({pid})"))
+        })
+        .collect()
+}
+
+fn is_app_process(entry: &str) -> bool {
+    !entry.to_lowercase().starts_with("msedgewebview2")
+}
+
+// 앞 시험의 앱 프로세스가 사라질 때까지 잠시 기다린다 - 웹뷰 폴더·단일 인스턴스 경합 방지
+fn wait_for_app_exit(log: &mut Log, limit: Duration) {
+    let started = Instant::now();
+    loop {
+        let processes = related_processes();
+        let apps: Vec<&String> = processes.iter().filter(|p| is_app_process(p)).collect();
+        if apps.is_empty() || started.elapsed() >= limit {
+            log.line(&format!(
+                "[processes] after {} ms: {processes:?}",
+                started.elapsed().as_millis()
+            ));
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(500));
     }
 }
 
@@ -435,7 +582,7 @@ fn test_create_process(log: &mut Log, dir: &Path, name: &str, kill_after: bool) 
         }
         None => {
             log.line(&format!(
-                "[CreateProcess] {name} still running after {} s (started OK)",
+                "[CreateProcess] {name} did not exit within {} s (check APP LOG for startup stages)",
                 RUN_WAIT.as_secs()
             ));
             if kill_after {
@@ -460,11 +607,27 @@ fn test_create_process(log: &mut Log, dir: &Path, name: &str, kill_after: bool) 
     }
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
+enum RunasOutcome {
+    Finished,
+    NoReturn,
+}
+
 #[cfg(windows)]
-fn test_shell_execute_runas(log: &mut Log, dir: &Path, name: &str) {
+struct RunasResult {
+    ok: bool,
+    last_error: u32,
+    inst_app: isize,
+    process: usize,
+}
+
+#[cfg(windows)]
+fn shell_execute_runas(path: &Path, dir: &Path) -> RunasResult {
     use std::os::windows::ffi::OsStrExt;
-    use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, WAIT_OBJECT_0};
-    use windows_sys::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject};
+    use windows_sys::Win32::Foundation::GetLastError;
+    use windows_sys::Win32::System::Com::{
+        CoInitializeEx, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
+    };
     use windows_sys::Win32::UI::Shell::{
         ShellExecuteExW, SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS,
         SHELLEXECUTEINFOW,
@@ -475,17 +638,14 @@ fn test_shell_execute_runas(log: &mut Log, dir: &Path, name: &str) {
         text.encode_wide().chain(std::iter::once(0)).collect()
     }
 
-    let path = dir.join(name);
     let verb = wide(std::ffi::OsStr::new("runas"));
     let file = wide(path.as_os_str());
     let directory = wide(dir.as_os_str());
-
-    log.line(&format!(
-        "[ShellExecute runas] {name} start (unix_ms {}) - approve the UAC prompt if it appears / 如出现 UAC 提示请点击\"是\"",
-        unix_ms()
-    ));
-    let started = Instant::now();
     unsafe {
+        CoInitializeEx(
+            std::ptr::null(),
+            (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) as u32,
+        );
         let mut info: SHELLEXECUTEINFOW = std::mem::zeroed();
         info.cbSize = std::mem::size_of::<SHELLEXECUTEINFOW>() as u32;
         info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI;
@@ -493,24 +653,67 @@ fn test_shell_execute_runas(log: &mut Log, dir: &Path, name: &str) {
         info.lpFile = file.as_ptr();
         info.lpDirectory = directory.as_ptr();
         info.nShow = SW_SHOWNORMAL;
-
-        let ok = ShellExecuteExW(&mut info);
+        let ok = ShellExecuteExW(&mut info) != 0;
         let last_error = GetLastError();
-        log.line(&format!(
-            "[ShellExecute runas] returned ok={} after {} ms, GetLastError={last_error}, hInstApp={}, hProcess_null={}",
-            ok != 0,
-            started.elapsed().as_millis(),
-            info.hInstApp as isize,
-            info.hProcess.is_null()
-        ));
-        if ok == 0 || info.hProcess.is_null() {
-            return;
+        RunasResult {
+            ok,
+            last_error,
+            inst_app: info.hInstApp as isize,
+            process: info.hProcess as usize,
         }
-        let launched = Instant::now();
-        let wait = WaitForSingleObject(info.hProcess, RUN_WAIT.as_millis() as u32);
+    }
+}
+
+// 탐색기 더블클릭과 같은 경로(UAC 포함). UAC 단계가 멈추면 ShellExecuteExW가 돌아오지 않으므로
+// 별도 스레드에서 부르고 반환을 상한까지만 기다린다
+#[cfg(windows)]
+fn test_shell_execute_runas(log: &mut Log, dir: &Path, name: &str) -> RunasOutcome {
+    use windows_sys::Win32::Foundation::{CloseHandle, WAIT_OBJECT_0};
+    use windows_sys::Win32::System::Threading::{
+        GetExitCodeProcess, TerminateProcess, WaitForSingleObject,
+    };
+
+    let path = dir.join(name);
+    let thread_dir = dir.to_path_buf();
+    log.line(&format!(
+        "[ShellExecute runas] {name} start (unix_ms {})",
+        unix_ms()
+    ));
+    log.line("  If a UAC prompt appears, click \"Yes\". If nothing appears, just wait (up to 3 minutes).");
+    log.line("  如出现 UAC 提示请点击\"是\"。如果没有任何提示，请耐心等待（最多 3 分钟）。");
+    let started = Instant::now();
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = sender.send(shell_execute_runas(&path, &thread_dir));
+    });
+    let result = match receiver.recv_timeout(RUNAS_RETURN_WAIT) {
+        Ok(result) => result,
+        Err(_) => {
+            log.line(&format!(
+                "[ShellExecute runas] {name} ShellExecuteExW did NOT return within {} s (UAC/elevation step stuck)",
+                RUNAS_RETURN_WAIT.as_secs()
+            ));
+            return RunasOutcome::NoReturn;
+        }
+    };
+    log.line(&format!(
+        "[ShellExecute runas] {name} returned ok={} after {} ms, GetLastError={}, hInstApp={}, hProcess_null={}",
+        result.ok,
+        started.elapsed().as_millis(),
+        result.last_error,
+        result.inst_app,
+        result.process == 0
+    ));
+    if !result.ok || result.process == 0 {
+        return RunasOutcome::Finished;
+    }
+    let process = result.process as windows_sys::Win32::Foundation::HANDLE;
+    let launched = Instant::now();
+    unsafe {
+        let wait = WaitForSingleObject(process, RUN_WAIT.as_millis() as u32);
         if wait == WAIT_OBJECT_0 {
             let mut code = 0u32;
-            GetExitCodeProcess(info.hProcess, &mut code);
+            GetExitCodeProcess(process, &mut code);
             log.line(&format!(
                 "[ShellExecute runas] {name} EXITED after {} ms, code 0x{code:08X} {}",
                 launched.elapsed().as_millis(),
@@ -518,23 +721,36 @@ fn test_shell_execute_runas(log: &mut Log, dir: &Path, name: &str) {
             ));
         } else {
             log.line(&format!(
-                "[ShellExecute runas] {name} still running after {} s (wait result {wait}) - started OK, left running",
+                "[ShellExecute runas] {name} did not exit within {} s (wait result {wait})",
                 RUN_WAIT.as_secs()
             ));
+            let terminated = TerminateProcess(process, 1) != 0;
+            log.line(&format!(
+                "[ShellExecute runas] {name} terminate by diag tool: {terminated}"
+            ));
+            if !terminated {
+                log.line(
+                    "  Please quit DM NOTE (tray icon -> Quit), then press Enter to continue.",
+                );
+                log.line("  请退出 DM NOTE（托盘图标 -> 退出），然后按回车键继续。");
+                let _ = std::io::stdin().read_line(&mut String::new());
+            }
         }
-        CloseHandle(info.hProcess);
+        CloseHandle(process);
     }
+    RunasOutcome::Finished
 }
 
 #[cfg(not(windows))]
-fn test_shell_execute_runas(log: &mut Log, _dir: &Path, name: &str) {
+fn test_shell_execute_runas(log: &mut Log, _dir: &Path, name: &str) -> RunasOutcome {
     log.line(&format!(
         "[ShellExecute runas] {name} skipped (not Windows)"
     ));
+    RunasOutcome::Finished
 }
 
-fn collect_events(log: &mut Log) {
-    log.section("EVENT LOGS (last 20 minutes)");
+fn collect_events(log: &mut Log, title: &str) {
+    log.section(&format!("EVENT LOGS (last 20 minutes) - {title}"));
     let recent = "*[System[TimeCreated[timediff(@SystemTime) <= 1200000]]]";
     let app_query = "*[System[(Provider[@Name='Application Error'] or Provider[@Name='Windows Error Reporting'] or Provider[@Name='Application Hang'] or Provider[@Name='SideBySide']) and TimeCreated[timediff(@SystemTime) <= 1200000]]]";
     log_command(
@@ -573,17 +789,33 @@ fn collect_events(log: &mut Log) {
     }
 }
 
-fn append_app_logs(log: &mut Log, dir: &Path) {
-    log.section("APP LOG (dm-note-log.txt)");
+fn append_app_logs(log: &mut Log, dir: &Path, title: &str) {
+    log.section(&format!("APP LOG (dm-note-log.txt) - {title}"));
+    let mut combined = String::new();
     for path in [
         dir.join(APP_LOG_FILE_NAME),
         std::env::temp_dir().join(APP_LOG_FILE_NAME),
     ] {
         match std::fs::read(&path) {
-            Ok(bytes) => log.raw(&format!("--- {}:\n{}", path.display(), decode(&bytes))),
+            Ok(bytes) => {
+                let text = decode(&bytes);
+                combined.push_str(&text);
+                log.raw(&format!("--- {}:\n{text}", path.display()));
+            }
             Err(err) => log.raw(&format!("--- {}: ({err})", path.display())),
         }
     }
+    let count = |needle: &str| combined.matches(needle).count();
+    log.line(&format!(
+        "[app log summary] process start={} setup start={} main window built={} main page finished={} ready={} panic={} single-instance forward={}",
+        count("] process start"),
+        count("] setup start"),
+        count("build_main_window done"),
+        count("page load Finished label=main"),
+        count("run event: Ready"),
+        count("PANIC"),
+        count("single instance:"),
+    ));
 }
 
 fn main() {
@@ -595,7 +827,7 @@ fn main() {
     let mut log = Log::open(&dir);
 
     log.line("DM NOTE startup diagnostics (issue #270) / DM NOTE 启动诊断");
-    log.line("Please wait, this takes about 1-2 minutes. / 请稍候，大约需要 1-2 分钟。");
+    log.line("Please wait, this usually takes 2-5 minutes. / 请稍候，通常需要 2-5 分钟。");
     log.line(&format!(
         "tool {} | unix_ms {} | exe {}",
         env!("CARGO_PKG_VERSION"),
@@ -615,15 +847,39 @@ fn main() {
     collect_files(&mut log, &dir);
 
     log.section("LAUNCH TESTS");
-    // 1) 관리자 권한을 요구하지 않는 사본 - 성공하면 창을 닫고 다음 시험
+    let before = related_processes();
+    log.line(&format!("[processes] before tests: {before:?}"));
+    if before.iter().any(|p| is_app_process(p)) {
+        log.line("WARNING: DM NOTE is already running. Results may be affected. / DM NOTE 已在运行，可能影响结果。");
+    }
+    // 1) 관리자 권한을 요구하지 않는 사본 - 끝나면 닫고 다음 시험
     test_create_process(&mut log, &dir, NO_ADMIN_EXE, true);
+    wait_for_app_exit(&mut log, Duration::from_secs(15));
     // 2) 관리자 권한 요구 본체를 일반 CreateProcess로 - 정상이면 740(권한 상승 필요)
     test_create_process(&mut log, &dir, ADMIN_EXE, true);
-    // 3) 탐색기 더블클릭과 같은 경로(UAC 포함)
-    test_shell_execute_runas(&mut log, &dir, ADMIN_EXE);
+    wait_for_app_exit(&mut log, Duration::from_secs(15));
 
-    collect_events(&mut log);
-    append_app_logs(&mut log, &dir);
+    // UAC 시험이 멈춰도 남도록 중간 결과를 먼저 기록
+    collect_events(&mut log, "before UAC tests");
+    append_app_logs(&mut log, &dir, "before UAC tests");
+
+    // 3) 진단 빌드(서명 없음), 4) 사용자가 넣어 둔 원래 실행 파일(서명됨) - 탐색기 더블클릭과 같은 경로(UAC 포함)
+    // 진단 빌드에서 멈추면 권한 상승 경로 자체가 막힌 것이라 나머지는 건너뛴다
+    let mut runas_targets = vec![ADMIN_EXE.to_string()];
+    runas_targets.extend(original_exes(&dir));
+    for name in runas_targets {
+        if !dir.join(&name).exists() {
+            continue;
+        }
+        if let RunasOutcome::NoReturn = test_shell_execute_runas(&mut log, &dir, &name) {
+            log.line("[ShellExecute runas] remaining UAC tests skipped (elevation step is stuck)");
+            break;
+        }
+        wait_for_app_exit(&mut log, Duration::from_secs(15));
+    }
+
+    collect_events(&mut log, "final");
+    append_app_logs(&mut log, &dir, "final");
 
     log.section("DONE");
     if let Some(path) = log.path.clone() {
