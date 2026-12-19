@@ -34,6 +34,7 @@ fn is_interaction_benchmark_mode() -> bool {
 }
 
 pub fn run() {
+    crate::diag_log::start();
     let interaction_benchmark = is_interaction_benchmark_mode();
 
     #[cfg(target_os = "windows")]
@@ -54,14 +55,21 @@ pub fn run() {
 
         // 렌더러 설정 적용 (store.json에서 읽어옴)
         apply_renderer_settings();
+        crate::diag_log::mark(&format!(
+            "webview2 env applied: WEBVIEW2_BROWSER_EXECUTABLE_FOLDER={:?} WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS={:?}",
+            std::env::var_os("WEBVIEW2_BROWSER_EXECUTABLE_FOLDER"),
+            std::env::var_os("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"),
+        ));
     }
 
     if std::env::args().any(|arg| arg == "--keyboard-daemon") {
+        crate::diag_log::mark("keyboard daemon branch");
         if let Err(err) = keyboard::daemon::start_parent_liveness_watch() {
             eprintln!("failed to start keyboard parent watch: {err}");
             std::process::exit(1);
         }
         if let Err(err) = keyboard::daemon::run() {
+            crate::diag_log::mark(&format!("keyboard daemon error: {err:?}"));
             eprintln!("keyboard daemon error: {err:?}");
             std::process::exit(1);
         }
@@ -79,9 +87,16 @@ pub fn run() {
     }
 
     let context = tauri::generate_context!();
+    crate::diag_log::mark("context generated");
 
     let builder = tauri::Builder::default()
         .on_page_load(|webview, payload| {
+            crate::diag_log::mark(&format!(
+                "page load {:?} label={} url={}",
+                payload.event(),
+                webview.label(),
+                payload.url()
+            ));
             if matches!(payload.event(), PageLoadEvent::Started) && webview.label() == "overlay" {
                 if let Some(state) = webview.app_handle().try_state::<AppState>() {
                     if let Err(err) = state.overlay_hit_renderer_load_started(webview.app_handle())
@@ -114,6 +129,7 @@ pub fn run() {
             }
         })
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            crate::diag_log::mark("single instance: second launch forwarded to this process");
             if let Some(state) = app.try_state::<AppState>() {
                 if let Err(err) = state.show_main_window(app) {
                     log::warn!("failed to show main window from second instance: {err}");
@@ -131,6 +147,7 @@ pub fn run() {
 
     let app = builder
         .setup(move |app| {
+            crate::diag_log::mark("setup start");
             // dev 빌드에서만 remote URL capability 등록 (릴리즈에서는 local:true만 사용)
             if cfg!(debug_assertions) {
                 register_dev_capability(app)?;
@@ -141,7 +158,9 @@ pub fn run() {
 
             // 메인 창은 config 자동 생성 대신 여기서 만든다 - 분리 패널 창을 opener 자식으로
             // 붙이는 on_new_window 훅은 빌더에만 걸 수 있다
+            crate::diag_log::mark("build_main_window start");
             build_main_window(app)?;
+            crate::diag_log::mark("build_main_window done");
 
             if interaction_benchmark {
                 if let Some(window) = app.get_webview_window("main") {
@@ -190,11 +209,19 @@ pub fn run() {
             }
 
             let resolver = app.path();
-            let store = AppStore::initialize(resolver)
-                .map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
+            crate::diag_log::mark("store initialize start");
+            let store =
+                AppStore::initialize(resolver).map_err(|e| -> Box<dyn std::error::Error> {
+                    crate::diag_log::mark(&format!("store initialize error: {e:#}"));
+                    e.into()
+                })?;
             state::store::preload::discard();
-            let app_state = AppState::initialize(store)
-                .map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
+            crate::diag_log::mark("app state initialize start");
+            let app_state =
+                AppState::initialize(store).map_err(|e| -> Box<dyn std::error::Error> {
+                    crate::diag_log::mark(&format!("app state initialize error: {e:#}"));
+                    e.into()
+                })?;
             let preview_broker =
                 services::preview_broker::PreviewBroker::new(app_state.store.history_gate());
             app.manage(preview_broker);
@@ -202,11 +229,16 @@ pub fn run() {
             let handle = app.handle();
             {
                 let state = app.state::<AppState>();
+                crate::diag_log::mark("initialize_runtime start");
                 state
                     .initialize_runtime(handle)
-                    .map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
+                    .map_err(|e| -> Box<dyn std::error::Error> {
+                        crate::diag_log::mark(&format!("initialize_runtime error: {e:#}"));
+                        e.into()
+                    })?;
             }
             configure_main_window(app.handle());
+            crate::diag_log::mark("setup main path done");
 
             #[cfg(unix)]
             {
@@ -396,7 +428,9 @@ pub fn run() {
             commands::plugin::storage::plugin_storage_clear_by_prefix,
         ])
         .build(context)
+        .inspect_err(|err| crate::diag_log::mark(&format!("tauri build error: {err}")))
         .expect("error while building tauri application");
+    crate::diag_log::mark("tauri build done");
 
     // 저장 파일 해석을 setup 전까지 겹쳐 미리 한다 - setup은 메인 스레드라 그동안 창 요청을 받지 못한다.
     // 단일 인스턴스 확인(build) 뒤에 읽는다 - 앞선 앱이 마지막 저장을 끝내기 전 내용을 읽지 않게
@@ -404,49 +438,61 @@ pub fn run() {
         state::store::preload::start(&app.config().identifier);
     }
 
-    app.run(|app_handle, event| match event {
-        tauri::RunEvent::WindowEvent {
-            label,
-            event: tauri::WindowEvent::Destroyed,
-            ..
-        } => {
-            if label == PANEL_LABEL {
+    app.run(|app_handle, event| {
+        match &event {
+            tauri::RunEvent::Ready => crate::diag_log::mark("run event: Ready"),
+            tauri::RunEvent::ExitRequested { code, .. } => {
+                crate::diag_log::mark(&format!("run event: ExitRequested code={code:?}"))
+            }
+            tauri::RunEvent::Exit => crate::diag_log::mark("run event: Exit"),
+            _ => {}
+        }
+        match event {
+            tauri::RunEvent::WindowEvent {
+                label,
+                event: tauri::WindowEvent::Destroyed,
+                ..
+            } => {
+                if label == PANEL_LABEL {
+                    if let Some(state) = app_handle.try_state::<AppState>() {
+                        state.handle_panel_window_destroyed(app_handle);
+                    }
+                }
+                if let Some(broker) =
+                    app_handle.try_state::<services::preview_broker::PreviewBroker>()
+                {
+                    broker.remove_label(&label);
+                }
+            }
+            tauri::RunEvent::ExitRequested { api, .. } => {
                 if let Some(state) = app_handle.try_state::<AppState>() {
-                    state.handle_panel_window_destroyed(app_handle);
+                    if !state.is_process_exit_authorized() {
+                        api.prevent_exit();
+                        state.request_frontend_shutdown(app_handle.clone());
+                    }
                 }
             }
-            if let Some(broker) = app_handle.try_state::<services::preview_broker::PreviewBroker>()
-            {
-                broker.remove_label(&label);
-            }
-        }
-        tauri::RunEvent::ExitRequested { api, .. } => {
-            if let Some(state) = app_handle.try_state::<AppState>() {
-                if !state.is_process_exit_authorized() {
-                    api.prevent_exit();
-                    state.request_frontend_shutdown(app_handle.clone());
+            tauri::RunEvent::Exit => {
+                if let Some(state) = app_handle.try_state::<AppState>() {
+                    state.arm_shutdown_watchdog("RunEvent state shutdown");
+                    if let Err(err) = state.capture_and_flush_panel_bounds_for_lifecycle(app_handle)
+                    {
+                        log::warn!("failed to persist panel bounds during RunEvent exit: {err}");
+                    }
+                    state.shutdown();
+                    state.set_shutdown_watchdog_stage("RunEvent process exit");
                 }
             }
-        }
-        tauri::RunEvent::Exit => {
-            if let Some(state) = app_handle.try_state::<AppState>() {
-                state.arm_shutdown_watchdog("RunEvent state shutdown");
-                if let Err(err) = state.capture_and_flush_panel_bounds_for_lifecycle(app_handle) {
-                    log::warn!("failed to persist panel bounds during RunEvent exit: {err}");
-                }
-                state.shutdown();
-                state.set_shutdown_watchdog_stage("RunEvent process exit");
-            }
-        }
-        #[cfg(target_os = "macos")]
-        tauri::RunEvent::Reopen { .. } => {
-            if let Some(state) = app_handle.try_state::<AppState>() {
-                if let Err(err) = state.show_main_window(app_handle) {
-                    log::warn!("failed to show main window from Dock helper: {err}");
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Reopen { .. } => {
+                if let Some(state) = app_handle.try_state::<AppState>() {
+                    if let Err(err) = state.show_main_window(app_handle) {
+                        log::warn!("failed to show main window from Dock helper: {err}");
+                    }
                 }
             }
+            _ => {}
         }
-        _ => {}
     });
 }
 
@@ -535,7 +581,7 @@ fn setup_logging() -> Result<()> {
         LevelFilter::Info
     };
 
-    let _ = fern::Dispatch::new()
+    let mut dispatch = fern::Dispatch::new()
         .format(|out, message, record| {
             out.finish(format_args!(
                 "[{level}][{target}] {message}",
@@ -545,8 +591,16 @@ fn setup_logging() -> Result<()> {
             ))
         })
         .level(level)
-        .chain(std::io::stdout())
-        .apply();
+        .chain(std::io::stdout());
+    // 진단 빌드: 일반 로그도 진단 로그 파일에 함께 기록
+    if let Some(path) = crate::diag_log::log_path() {
+        match fern::log_file(&path) {
+            Ok(file) => dispatch = dispatch.chain(file),
+            Err(err) => crate::diag_log::mark(&format!("log file chain failed: {err}")),
+        }
+    }
+    let _ = dispatch.apply();
+    crate::diag_log::mark("logger ready");
     Ok(())
 }
 

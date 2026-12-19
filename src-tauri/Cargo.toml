@@ -11,6 +11,8 @@ default-members = [".", "crates/element-document"]
 
 [features]
 asio-backend = ["dep:cpal"]
+# 이슈 #270 진단용 파일 로그 (진단 빌드 전용)
+diag-log = []
 
 [build-dependencies]
 tauri-build = { version = "2.4.1", features = [] }

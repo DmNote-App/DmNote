@@ -5,6 +5,7 @@ pub mod commands;
 pub mod cursor;
 pub mod custom_css;
 pub mod defaults;
+pub mod diag_log;
 pub mod errors;
 pub mod ipc;
 pub mod keyboard;
