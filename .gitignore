@@ -21,3 +21,6 @@ tasks/
 
 # 미리보기 클립 제작 워크스페이스. 로컬에서만 돌리고 결과 mp4만 커밋한다
 video/
+
+# 이슈 #270 진단 도구 빌드 산출물
+tools/dmnote-diag/target
