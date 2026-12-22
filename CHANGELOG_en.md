@@ -81,6 +81,7 @@
   - See the [Code signing policy](https://github.com/DmNote-App/DmNote/blob/main/CODE_SIGNING_POLICY.md) for the signing process and scope.
 - Note effect optimization
 - Settings are now saved to `store-v2.json`. Reverting to an earlier version opens the settings from before the update.
+- The `Add Sprite` menu is now hidden because the sprite feature is still unfinished. Sprites added in earlier versions are still displayed and can be edited.
 - Presets saved in this version load without cursor trackers in earlier versions
 - Internal code restructuring and stability improvements
 
